@@ -31,7 +31,9 @@ const SECTIONS = [
     content: [
       "Registration is open to eligible participants during the published registration period through the official G.A.T.E. platform. G.A.T.E. reserves the right to close, extend, or modify the registration period at its sole discretion.",
       "Registration fees are published on the G.A.T.E. platform at the time of application and are denominated in the currency specified. Fees may vary by country of registration. All fees are payable in full at the time of registration.",
-      "All registration fees are strictly non-refundable. No refund will be issued under any circumstances, including but not limited to: voluntary withdrawal from the program; failure to meet eligibility requirements discovered after registration; disqualification for any reason; inability to attend the program due to illness, travel disruption, or personal circumstances; visa denial or travel restriction; technical failure by the participant; program rescheduling, modification, or cancellation by G.A.T.E.; or force majeure events.",
+      "If a participant withdraws before the program starts, for any reason, including illness or visa refusal, the registration fee is refunded in full. The participant, or their parent or guardian, must notify G.A.T.E. in writing at info@gate-assessment.org before the first day of the program.",
+      "If G.A.T.E. cancels a program, or changes its dates or host city and the participant chooses not to take part, the registration fee is refunded in full.",
+      "Refunds are made within thirty (30) days of the written request, to the original method of payment. Where a participant registered through a G.A.T.E. partner, the refund is made through that partner.",
       "G.A.T.E. reserves the right to modify the fee structure for future assessment cycles without notice.",
     ],
   },
@@ -51,7 +53,7 @@ const SECTIONS = [
     content: [
       "Registered participants are solely responsible for obtaining all travel documentation necessary to enter the host country of their program, including any required visas, passport validity requirements, and health documentation.",
       "G.A.T.E. will issue an official invitation letter to registered participants upon request to support visa applications. The issuance of an invitation letter does not constitute a guarantee of visa approval by any governmental authority.",
-      "A visa denial, travel restriction, illness, or any other circumstance preventing a registered participant from attending the program does not entitle the participant to a refund of the registration fee, an alternative assessment pathway, or any form of compensation.",
+      "If a visa refusal, travel restriction, illness or any other circumstance prevents a registered participant from attending, the registration fee is refunded under Section 02. G.A.T.E. does not offer an alternative assessment or other compensation.",
       "G.A.T.E. is not responsible for costs incurred in connection with travel arrangements that cannot be fulfilled due to program modification, postponement, or cancellation.",
     ],
   },
@@ -96,7 +98,7 @@ const SECTIONS = [
     title: "Force Majeure",
     content: [
       "G.A.T.E. shall not be in breach of these Terms, nor liable for any failure or delay in performing any obligation, if such failure or delay results from circumstances beyond G.A.T.E.'s reasonable control, including but not limited to: natural disasters; epidemic or pandemic; acts of terrorism or war; governmental orders, sanctions, or travel restrictions; severe weather events; or any other event of force majeure.",
-      "In such circumstances, G.A.T.E. may, at its sole discretion, modify, postpone, reformat, or cancel the assessment program without liability to participants. Registration fees will not be refunded unless G.A.T.E. expressly states otherwise in writing.",
+      "In such circumstances, G.A.T.E. may modify, postpone, reformat or cancel the program. If the program is cancelled, or a participant chooses not to take part in the changed program, the registration fee is refunded in full under Section 02.",
     ],
   },
   {
@@ -145,7 +147,9 @@ const SECTIONS_RU = [
     content: [
       "Регистрация открыта для участников, соответствующих условиям, в течение объявленного периода регистрации на официальной платформе G.A.T.E. G.A.T.E. вправе по своему усмотрению закрыть, продлить или изменить период регистрации.",
       "Размер регистрационного взноса публикуется на платформе G.A.T.E. на момент подачи заявки в указанной валюте и может различаться в зависимости от страны регистрации. Взнос оплачивается полностью при регистрации.",
-      "Регистрационные взносы не возвращаются. Возврат не производится ни при каких обстоятельствах, включая, помимо прочего: добровольный отказ от участия; выявленное после регистрации несоответствие условиям участия; дисквалификацию по любой причине; невозможность принять участие в программе из-за болезни, проблем с поездкой или личных обстоятельств; отказ в визе или ограничения на въезд; технический сбой на стороне участника; перенос, изменение или отмену программы со стороны G.A.T.E.; форс-мажорные обстоятельства.",
+      "Если участник отказывается от участия до начала программы по любой причине, в том числе из-за болезни или отказа в визе, регистрационный взнос возвращается полностью. Участник или его родитель либо законный представитель должен письменно уведомить G.A.T.E. по адресу info@gate-assessment.org до первого дня программы.",
+      "Если G.A.T.E. отменяет программу или меняет её даты либо город проведения, а участник решает не участвовать, регистрационный взнос возвращается полностью.",
+      "Возврат производится в течение тридцати (30) дней после письменного запроса тем же способом, которым была произведена оплата. Если участник зарегистрировался через партнёра G.A.T.E., возврат производится через этого партнёра.",
       "G.A.T.E. вправе без предварительного уведомления изменить размер взносов для будущих циклов.",
     ],
   },
@@ -165,7 +169,7 @@ const SECTIONS_RU = [
     content: [
       "Зарегистрированные участники самостоятельно получают все документы, необходимые для въезда в страну проведения программы, включая визы, паспорт с достаточным сроком действия и медицинские документы.",
       "По запросу G.A.T.E. выдаёт зарегистрированным участникам официальное письмо-приглашение для подачи на визу. Письмо-приглашение не гарантирует, что государственные органы одобрят визу.",
-      "Отказ в визе, ограничения на въезд, болезнь или любые другие обстоятельства, из-за которых зарегистрированный участник не может принять участие в программе, не дают права на возврат регистрационного взноса, альтернативный формат диагностики или какую-либо компенсацию.",
+      "Если отказ в визе, ограничения на въезд, болезнь или иные обстоятельства не позволяют зарегистрированному участнику приехать, регистрационный взнос возвращается в соответствии с разделом 02. Альтернативный формат диагностики или иная компенсация не предоставляются.",
       "G.A.T.E. не возмещает расходы на организацию поездки, которую невозможно осуществить из-за изменения, переноса или отмены программы.",
     ],
   },
@@ -210,7 +214,7 @@ const SECTIONS_RU = [
     title: "Форс-мажор",
     content: [
       "G.A.T.E. не считается нарушившим настоящие Условия и не несёт ответственности за неисполнение или задержку исполнения обязательств, если они вызваны обстоятельствами вне его разумного контроля, включая, помимо прочего: стихийные бедствия; эпидемии и пандемии; террористические акты и военные действия; решения государственных органов, санкции и ограничения на поездки; экстремальные погодные явления; иные форс-мажорные обстоятельства.",
-      "В таких случаях G.A.T.E. вправе по своему усмотрению изменить, перенести, сменить формат или отменить программу без ответственности перед участниками. Регистрационные взносы не возвращаются, если G.A.T.E. письменно прямо не указал иное.",
+      "В таких случаях G.A.T.E. вправе изменить, перенести, сменить формат или отменить программу. Если программа отменена или участник решает не участвовать в изменённой программе, регистрационный взнос возвращается полностью в соответствии с разделом 02.",
     ],
   },
   {
@@ -247,18 +251,20 @@ export default async function TermsPage() {
     return (
       <LegalPage
         title="Условия участия"
-        updated="Редакция: ноябрь 2026 · G.A.T.E. Assessment"
+        updated="Редакция: 7 ноября 2026 · G.A.T.E. Assessment"
         intro="Пожалуйста, внимательно прочитайте настоящие Условия участия до регистрации. В них описаны юридически обязывающие отношения между вами и G.A.T.E. Assessment: ваши обязанности как участника, пределы нашей ответственности, ваши права в отношении взносов и документов, а также порядок разрешения споров. Регистрация означает безоговорочное согласие с настоящими Условиями."
         sections={SECTIONS_RU}
+        changes={[{ date: "7 ноября 2026", text: "Изменены правила возврата. Регистрационный взнос теперь возвращается полностью, если участник отказывается от участия до начала программы по любой причине, в том числе из-за болезни или отказа в визе, а также если G.A.T.E. отменяет или изменяет программу. Это заменяет прежнее правило о том, что взносы не возвращаются ни при каких обстоятельствах." }]}
       />
     );
   }
   return (
     <LegalPage
       title="Terms of Participation"
-      updated="Updated: November 2026 · G.A.T.E. Assessment"
+      updated="Updated: 7 November 2026 · G.A.T.E. Assessment"
       intro="Please read these Terms of Participation carefully before registering. They set out the binding legal relationship between you and G.A.T.E. Assessment, including your obligations as a participant, the scope of our liability, your rights with respect to fees and credentials, and the process for resolving disputes. Registration constitutes unconditional acceptance of these Terms."
       sections={SECTIONS}
+      changes={[{ date: "7 November 2026", text: "Refund rules changed. The registration fee is now refunded in full if a participant withdraws before the program starts for any reason, including illness or visa refusal, or if G.A.T.E. cancels or changes the program. This replaces the earlier rule that fees were non-refundable in all circumstances." }]}
     />
   );
 }

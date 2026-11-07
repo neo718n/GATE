@@ -30,7 +30,7 @@ const SECTIONS = [
     title: "Registration",
     content: [
       "Registration is completed exclusively through the official G.A.T.E. Assessment platform. Applications submitted through any other channel will not be accepted.",
-      "A registration fee is required to complete the application. The applicable fee schedule is published on the platform at the time of registration. Fees are non-refundable in all circumstances, including voluntary withdrawal, disqualification, visa denial, technical failure, or program modification or cancellation.",
+      "A registration fee is required to complete the application. The applicable fee schedule is published on the platform at the time of registration. The fee is refunded in full if the participant withdraws before the program starts, for any reason, or if G.A.T.E. cancels or changes the program, as set out in Section 02 of the Terms of Participation.",
       "Participants are solely responsible for providing accurate, complete, and truthful information during registration, including identity details, date of birth, institutional enrollment, and subject selection. Submission of false or misleading information constitutes grounds for immediate disqualification.",
       "Participants under the age of 18 must obtain parental or legal guardian consent prior to registration. By completing registration, the participant (or their parent/guardian on their behalf) affirms that all requirements have been met.",
     ],
@@ -79,7 +79,7 @@ const SECTIONS = [
     title: "Program Modifications and Force Majeure",
     content: [
       "G.A.T.E. reserves the right, at its sole discretion, to modify, postpone, reschedule, reformat, or cancel any part of the Assessment program at any time, including but not limited to examination dates, venue, format, and eligibility criteria.",
-      "In the event of modification or cancellation due to circumstances beyond G.A.T.E.'s reasonable control — including but not limited to natural disasters, public health emergencies, governmental restrictions, war, or force majeure events — G.A.T.E. shall not be liable to participants for any resulting costs or losses. Registration fees will not be refunded in such circumstances unless G.A.T.E. explicitly indicates otherwise in writing.",
+      "In the event of modification or cancellation due to circumstances beyond G.A.T.E.'s reasonable control, including natural disasters, public health emergencies, governmental restrictions, war or other force majeure events, G.A.T.E. is not liable for any resulting costs or losses beyond the registration fee. If the program is cancelled, or a participant chooses not to take part in the changed program, the registration fee is refunded in full.",
       "G.A.T.E. is not responsible for any costs incurred by participants in connection with travel, accommodation, visa applications, or other preparation for a program in the event that the event is modified, relocated, postponed, or cancelled.",
     ],
   },
@@ -110,7 +110,7 @@ const SECTIONS_RU = [
     title: "Регистрация",
     content: [
       "Регистрация проводится только через официальную платформу G.A.T.E. Assessment. Заявки, поданные по другим каналам, не принимаются.",
-      "Для завершения регистрации необходимо оплатить регистрационный взнос. Действующие тарифы публикуются на платформе на момент регистрации. Взносы не возвращаются ни при каких обстоятельствах, включая добровольный отказ от участия, дисквалификацию, отказ в визе, технический сбой, изменение или отмену программы.",
+      "Для завершения регистрации необходимо оплатить регистрационный взнос. Действующие тарифы публикуются на платформе на момент регистрации. Взнос возвращается полностью, если участник отказывается от участия до начала программы по любой причине или если G.A.T.E. отменяет либо изменяет программу, как указано в разделе 02 Условий участия.",
       "Участник несёт полную ответственность за точность, полноту и достоверность сведений, указанных при регистрации, включая личные данные, дату рождения, место учёбы и выбранный предмет. Предоставление ложных или вводящих в заблуждение сведений является основанием для немедленной дисквалификации.",
       "Участники младше 18 лет должны получить согласие родителя или законного представителя до регистрации. Завершая регистрацию, участник (или его родитель/законный представитель от его имени) подтверждает, что все требования выполнены.",
     ],
@@ -159,7 +159,7 @@ const SECTIONS_RU = [
     title: "Изменения программы и форс-мажор",
     content: [
       "G.A.T.E. вправе по собственному усмотрению в любое время изменять, переносить, менять формат или отменять любую часть программы, включая, помимо прочего, даты диагностики, место проведения, формат и условия участия.",
-      "Если программа изменена или отменена по причинам, не зависящим от G.A.T.E., — включая, помимо прочего, стихийные бедствия, чрезвычайные ситуации в области здравоохранения, ограничения со стороны государства, военные действия и иные форс-мажорные обстоятельства, — G.A.T.E. не несёт ответственности за понесённые участниками расходы или убытки. В таких случаях регистрационные взносы не возвращаются, если G.A.T.E. письменно прямо не указал иное.",
+      "Если программа изменена или отменена по причинам, не зависящим от G.A.T.E., — включая стихийные бедствия, чрезвычайные ситуации в области здравоохранения, ограничения со стороны государства, военные действия и иные форс-мажорные обстоятельства, — G.A.T.E. не несёт ответственности за расходы или убытки участников сверх регистрационного взноса. Если программа отменена или участник решает не участвовать в изменённой программе, регистрационный взнос возвращается полностью.",
       "G.A.T.E. не возмещает расходы участников на проезд, проживание, оформление визы или иную подготовку к программе, если мероприятие изменено, перенесено в другое место или на другие даты либо отменено.",
     ],
   },
@@ -179,18 +179,20 @@ export default async function RulesPage() {
     return (
       <LegalPage
         title="Правила программы"
-        updated="Редакция: ноябрь 2026 · G.A.T.E. Assessment"
+        updated="Редакция: 7 ноября 2026 · G.A.T.E. Assessment"
         intro="Настоящие Правила регулируют участие во всех программах G.A.T.E. Регистрируясь, участник соглашается соблюдать их в полном объёме. G.A.T.E. Assessment вправе следить за соблюдением Правил и принимать окончательные решения по всем вопросам допуска, поведения и результатов."
         sections={SECTIONS_RU}
+        changes={[{ date: "7 ноября 2026", text: "Изменены правила возврата. Регистрационный взнос теперь возвращается полностью, если участник отказывается от участия до начала программы по любой причине, в том числе из-за болезни или отказа в визе, а также если G.A.T.E. отменяет или изменяет программу. Это заменяет прежнее правило о том, что взносы не возвращаются ни при каких обстоятельствах." }]}
       />
     );
   }
   return (
     <LegalPage
       title="Rules & Regulations"
-      updated="Updated: November 2026 · G.A.T.E. Assessment"
+      updated="Updated: 7 November 2026 · G.A.T.E. Assessment"
       intro="These Rules & Regulations govern participation in every G.A.T.E. program. By registering, each participant agrees to be bound by these Rules in their entirety. G.A.T.E. Assessment reserves the right to enforce these Rules and to make final determinations on all matters of eligibility, conduct, and results."
       sections={SECTIONS}
+      changes={[{ date: "7 November 2026", text: "Refund rules changed. The registration fee is now refunded in full if a participant withdraws before the program starts for any reason, including illness or visa refusal, or if G.A.T.E. cancels or changes the program. This replaces the earlier rule that fees were non-refundable in all circumstances." }]}
     />
   );
 }

@@ -16,17 +16,22 @@ export type LegalSection = {
   list?: string[];
 };
 
+/** One dated entry in a policy's public change history, newest first. */
+export type LegalChange = { date: string; text: string };
+
 /** Long-form policy page with a sticky, scroll-spied table of contents. */
 export function LegalPage({
   title,
   updated,
   intro,
   sections,
+  changes,
 }: {
   title: string;
   updated: string;
   intro: string;
   sections: LegalSection[];
+  changes?: LegalChange[];
 }) {
   const [active, setActive] = useState(sections[0]?.number);
   const ru = useLocale() === "ru";
@@ -119,6 +124,21 @@ export function LegalPage({
                 </div>
               </Reveal>
             ))}
+            {changes && changes.length > 0 && (
+              <section aria-labelledby="change-history" className="mt-6 max-w-3xl rounded-2xl border border-line bg-white/60 px-6 py-6">
+                <h2 id="change-history" className="mb-4 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink-3">
+                  {ru ? "История изменений" : "Change history"}
+                </h2>
+                <ul className="flex flex-col gap-3">
+                  {changes.map((c) => (
+                    <li key={c.date + c.text.slice(0, 20)} className="flex flex-col gap-1 text-[14px] leading-[1.75] text-ink-2 sm:flex-row sm:gap-5">
+                      <span className="shrink-0 font-semibold tabular-nums text-ink sm:w-36">{c.date}</span>
+                      <span>{c.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
         </div>
       </section>

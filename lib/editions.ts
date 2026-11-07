@@ -99,9 +99,9 @@ export const EDITIONS: Edition[] = [
     hostLogo: "/partners/shaoxing-university.png",
     price: { amount: 1300, currency: "USD", label: "$1,300", validFrom: "2026-11-02" },
     startDate: "2027-01-03",
-    endDate: "2027-01-10",
-    dateLabel: "3–10 January 2027",
-    shortDateLabel: "Jan 3–10",
+    endDate: "2027-01-09",
+    dateLabel: "3–9 January 2027",
+    shortDateLabel: "Jan 3–9",
     grades: [1, 12],
     subjects: [
       { name: "Mathematics", grades: [1, 12] },
@@ -272,7 +272,7 @@ export const EDITIONS: Edition[] = [
       },
       {
         q: "Where and when does it take place?",
-        a: "At Shaoxing University in Shaoxing, Zhejiang Province, China, from 3 to 10 January 2027. Arrival and departure are through Hangzhou Xiaoshan International Airport.",
+        a: "At Shaoxing University in Shaoxing, Zhejiang Province, China, from 3 to 9 January 2027. Arrival and departure are through Hangzhou Xiaoshan International Airport.",
       },
       {
         q: "How much does it cost?",
