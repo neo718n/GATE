@@ -1,0 +1,2 @@
+ALTER TABLE "event_badge_results" ADD COLUMN "verification_code" text;--> statement-breakpoint
+ALTER TABLE "event_badge_results" ADD CONSTRAINT "event_badge_results_verification_code_unique" UNIQUE("verification_code");

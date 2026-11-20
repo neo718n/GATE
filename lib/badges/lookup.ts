@@ -42,6 +42,11 @@ export function sanitizeBadge(row: EventBadge): PublicEventBadge {
   };
 }
 
+export async function lookupRawBadgeById(id: number): Promise<EventBadge | null> {
+  const [row] = await db.select().from(eventBadges).where(eq(eventBadges.id, id)).limit(1);
+  return row ?? null;
+}
+
 export async function lookupRawBadgeByCode(
   rawCode: string,
 ): Promise<EventBadge | null> {

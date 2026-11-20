@@ -42,6 +42,7 @@ const T = {
     confirmed: "Confirmed against the official G.A.T.E. certificate registry",
     country: "Country",
     serial: "Certificate Serial",
+    verificationCode: "Verification Code",
     score: "Score",
     points: (p: number, m: number) => `${p}/${m} points`,
     badgeCode: "Badge Code",
@@ -64,6 +65,7 @@ const T = {
     confirmed: "Сверено с официальным реестром сертификатов G.A.T.E.",
     country: "Страна",
     serial: "Серийный номер",
+    verificationCode: "Код проверки",
     score: "Баллы",
     points: (p: number, m: number) => `${p} из ${m}`,
     badgeCode: "Код бейджа",
@@ -245,6 +247,17 @@ export async function CertificateResultCard({ status, badge, result, serial, att
             label={t.serial}
             value={<span className="font-mono text-foreground tracking-wider">{serial}</span>}
           />
+          {result.verificationCode && (
+            <Field
+              icon={<Hash className="h-3.5 w-3.5" />}
+              label={t.verificationCode}
+              value={
+                <span className="font-mono text-foreground tracking-wider">
+                  {result.verificationCode}
+                </span>
+              }
+            />
+          )}
           <Field
             icon={<AwardIcon className="h-3.5 w-3.5" />}
             label={t.score}

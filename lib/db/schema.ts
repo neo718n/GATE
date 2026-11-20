@@ -1035,6 +1035,13 @@ export const eventBadgeResults = pgTable(
     // "Coming Soon" state without affecting the score/medal shown anywhere
     // (badge card, certificate).
     performanceReady: boolean("performance_ready").notNull().default(true),
+    // Platform-format verification code ("GATE-2026-MATH-A7K9X2") so these
+    // certificates verify through the main /verify form like `certificates`
+    // rows do. Assigned after the fact by scripts/issue-event-certificate-codes.ts.
+    // Looked up by exact match on this unique column (no HMAC index): these
+    // rows are written by a local script, and a hash computed with a local
+    // CERT_HMAC_SECRET wouldn't be guaranteed to match production's.
+    verificationCode: text("verification_code").unique(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => ({

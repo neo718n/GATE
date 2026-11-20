@@ -1,8 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { eventBadgeResults, type EventBadgeResult } from "@/lib/db/schema";
-import {
+import { eventBadgeResults, type EventBadgeResult } from "@/lib/db/schema";import {
   MATH_ANSWER_KEYS,
   MATH_CATEGORY_LABEL,
   ENGLISH_ANSWER_KEYS,
@@ -22,10 +21,12 @@ export interface PublicEventBadgeResult {
   award: EventBadgeResult["award"];
   notes: string | null;
   performanceReady: boolean;
+  verificationCode: string | null;
 }
 
 export function sanitizeResult(row: EventBadgeResult): PublicEventBadgeResult {
   return {
+    verificationCode: row.verificationCode,
     subject: row.subject,
     category: row.category,
     answers: row.answers,
@@ -37,6 +38,20 @@ export function sanitizeResult(row: EventBadgeResult): PublicEventBadgeResult {
     notes: row.notes,
     performanceReady: row.performanceReady,
   };
+}
+
+// China Camp certificates that were given a platform-format code
+// ("GATE-2026-MATH-A7K9X2"). `canonical` must already be formatCode()'d and
+// shape-checked by the caller.
+export async function lookupExamResultByVerificationCode(
+  canonical: string,
+): Promise<EventBadgeResult | null> {
+  const [row] = await db
+    .select()
+    .from(eventBadgeResults)
+    .where(eq(eventBadgeResults.verificationCode, canonical))
+    .limit(1);
+  return row ?? null;
 }
 
 export async function lookupExamResultsForBadge(

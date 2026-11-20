@@ -21,9 +21,16 @@ import {
   formatBadgeCode,
   isBadgeCodeShape,
   lookupRawBadgeByCode,
+  lookupRawBadgeById,
   sanitizeBadge,
 } from "@/lib/badges/lookup";
-import { lookupExamResultsForBadge, sanitizeResult } from "@/lib/badges/results";
+import {
+  lookupExamResultByVerificationCode,
+  lookupExamResultsForBadge,
+  sanitizeResult,
+} from "@/lib/badges/results";
+import { certificateSerial } from "@/components/badges/certificate-pdf";
+import { CertificateResultCard } from "@/components/verify/certificate-result-card";
 import { isBadgeVerifyEnabled } from "@/lib/badges/verify-flow";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -102,6 +109,35 @@ export default async function VerifyResultPage({
 
   const canonical = canonicalCert;
   const row = await lookupRawByCode(canonical);
+
+  // China Camp 2026 certificates live in eventBadgeResults, not `certificates`,
+  // but were given GATE-format codes too — render the same card the
+  // /verify/certificate/{badgeCode} page shows for them.
+  if (!row && isValidCodeShape(canonical) && (await isBadgeVerifyEnabled())) {
+    const eventResult = await lookupExamResultByVerificationCode(canonical);
+    const badge = eventResult ? await lookupRawBadgeById(eventResult.eventBadgeId) : null;
+    if (eventResult && badge) {
+      clearFailures(ipKey);
+      return (
+        <div className="mx-auto max-w-2xl px-4 sm:px-6 py-10 sm:py-16">
+          <Link
+            href="/verify"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/50 hover:text-gate-gold transition-colors mb-6 print:hidden"
+          >
+            <ArrowLeft className="h-3 w-3" aria-hidden />
+            {ru ? "К проверке" : "Back to verify"}
+          </Link>
+          <CertificateResultCard
+            status="verified"
+            badge={sanitizeBadge(badge)}
+            result={sanitizeResult(eventResult)}
+            serial={certificateSerial(eventResult.award, eventResult.id)}
+            attemptedCode={canonical}
+          />
+        </div>
+      );
+    }
+  }
 
   const status = !row
     ? ("not_found" as const)
