@@ -94,11 +94,6 @@ const T = {
     soon: "Soon",
     partnersEyebrow: "Endorsement & partnership",
     partnersTitle: "Institutional backing",
-    govLabel: "Government communication",
-    govTitle: "Ministry of Education and Science",
-    govSub: "Republic of Tajikistan",
-    govBody:
-      "The GATE 2026 program operated with official communication to the Ministry of Education and Science of the Republic of Tajikistan, ensuring institutional alignment.",
     acadLabel: "Academic partnership",
     acadTitle: "Xidian University",
     acadSub: "Hangzhou Institute of Technology",
@@ -134,11 +129,6 @@ const T = {
     soon: "Скоро",
     partnersEyebrow: "Поддержка и партнёрство",
     partnersTitle: "Институциональная поддержка",
-    govLabel: "Взаимодействие с государством",
-    govTitle: "Министерство образования и науки",
-    govSub: "Республики Таджикистан",
-    govBody:
-      "Программа GATE 2026 проходила при официальном взаимодействии с Министерством образования и науки Республики Таджикистан.",
     acadLabel: "Академический партнёр",
     acadTitle: "Сидяньский университет",
     acadSub: "Ханчжоуский технологический институт",
@@ -227,15 +217,7 @@ function Summer2026Extras({ locale }: { locale: Locale }) {
       {/* PARTNERS */}
       <Section id="partners" tone="ivory-2">
         <SectionHeader eyebrow={t.partnersEyebrow} title={t.partnersTitle} />
-        <Stagger className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <StaggerItem className="flex flex-col gap-4 rounded-[2rem] bg-white p-8 md:p-10">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gate-gold">{t.govLabel}</span>
-            <h3 className="font-serif text-3xl font-medium leading-tight text-ink">
-              {t.govTitle}
-              <span className="block text-ink-3">{t.govSub}</span>
-            </h3>
-            <p className="text-[14px] leading-[1.8] text-ink-2">{t.govBody}</p>
-          </StaggerItem>
+        <Stagger className="mx-auto grid max-w-3xl grid-cols-1 gap-4">
           <StaggerItem className="flex flex-col gap-4 rounded-[2rem] bg-white p-8 md:p-10">
             <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gate-gold">{t.acadLabel}</span>
             <h3 className="font-serif text-3xl font-medium leading-tight text-ink">
