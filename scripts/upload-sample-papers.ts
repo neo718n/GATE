@@ -1,0 +1,75 @@
+// Upload the GATE 2027 English sample papers (questions + solutions) to R2.
+// Usage:
+//   npx tsx scripts/upload-sample-papers.ts <deliveryFolder> [--dry-run]
+// <deliveryFolder> is e.g. ../GATE_2027_items/_delivery/GATE2027_Samples_2026-12-07
+// (subfolders <Subject>/1_Questions_EN and <Subject>/3_Solutions).
+// Objects are private; the site serves them via /api/samples/<id> (presigned).
+import { config } from "dotenv";
+import { resolve } from "path";
+import { readFile, stat } from "fs/promises";
+
+config({ path: resolve(process.cwd(), ".env.local") });
+
+const SUBJECT_DIR: Record<string, string> = {
+  Mathematics: "Math",
+  English: "English",
+  Physics: "Physics",
+  Chemistry: "Chemistry",
+};
+
+async function main() {
+  const folderArg = process.argv[2];
+  const dryRun = process.argv.includes("--dry-run");
+  if (!folderArg) {
+    console.error("Usage: npx tsx scripts/upload-sample-papers.ts <deliveryFolder> [--dry-run]");
+    process.exit(1);
+  }
+  const root = resolve(folderArg);
+  const { SAMPLE_FILES_2027 } = await import("../lib/samples-2027");
+
+  // 1. Every expected file must exist locally before anything is uploaded.
+  const plan: Array<{ path: string; key: string; filename: string; bytes: number }> = [];
+  const missing: string[] = [];
+  for (const f of SAMPLE_FILES_2027) {
+    const sub = f.kind === "questions" ? "1_Questions_EN" : "3_Solutions";
+    const path = resolve(root, SUBJECT_DIR[f.subject], sub, f.filename);
+    try {
+      const s = await stat(path);
+      plan.push({ path, key: f.key, filename: f.filename, bytes: s.size });
+    } catch {
+      missing.push(path);
+    }
+  }
+  if (missing.length) {
+    console.error(`Missing ${missing.length} file(s):\n  ${missing.join("\n  ")}`);
+    process.exit(1);
+  }
+
+  const totalMb = plan.reduce((a, p) => a + p.bytes, 0) / 1024 / 1024;
+  console.log(`${plan.length} files, ${totalMb.toFixed(1)} MB${dryRun ? " (dry run, nothing uploaded)" : ""}`);
+  for (const p of plan) console.log(`  ${p.key}  (${(p.bytes / 1024).toFixed(0)} KB)`);
+  if (dryRun) return;
+
+  // 2. Upload.
+  const { r2, BUCKET } = await import("../lib/r2");
+  const { PutObjectCommand } = await import("@aws-sdk/client-s3");
+  for (const p of plan) {
+    await r2.send(
+      new PutObjectCommand({
+        Bucket: BUCKET,
+        Key: p.key,
+        Body: await readFile(p.path),
+        ContentType: "application/pdf",
+        ContentDisposition: `attachment; filename="${p.filename}"`,
+        CacheControl: "private, max-age=0, no-cache",
+      }),
+    );
+    console.log(`  uploaded ${p.key}`);
+  }
+  console.log(`\nDone: ${plan.length} files in bucket "${BUCKET}".`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

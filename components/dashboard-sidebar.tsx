@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Users, GraduationCap, Calendar, BookOpen,
-  CreditCard, Bell, Handshake, Briefcase, FileText, BarChart3,
+  CreditCard, Bell, Handshake, Briefcase, FileText, BarChart3, Download,
   Settings2, User, Award, Trophy, FolderOpen, Shield, ShieldCheck, Plug,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   "/admin/careers": Briefcase,
   "/admin/content": FileText,
   "/admin/analytics": BarChart3,
+  "/admin/downloads": Download,
   "/admin/settings": Settings2,
   "/admin/integrations": Plug,
   "/admin/results": Award,

@@ -922,6 +922,34 @@ export const certificateVerifications = pgTable(
   }),
 );
 
+// Public file downloads (sample papers on /prepare). Anonymous: no names or
+// emails. `visitorId` is a random first-party cookie; `ipHash` is a salted
+// SHA-256 of the IP (stable salt, so it can count unique devices over time).
+export const fileDownloads = pgTable(
+  "file_downloads",
+  {
+    id: serial("id").primaryKey(),
+    fileId: text("file_id").notNull(),
+    subject: text("subject"),
+    category: integer("category"),
+    fileKind: text("file_kind"),
+    locale: text("locale"),
+    visitorId: text("visitor_id"),
+    ipHash: text("ip_hash").notNull(),
+    countryCode: text("country_code"),
+    region: text("region"),
+    city: text("city"),
+    userAgentClass: text("user_agent_class").notNull(),
+    referrerHost: text("referrer_host"),
+    downloadedAt: timestamp("downloaded_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    fileIdx: index("file_downloads_file_idx").on(t.fileId, t.downloadedAt),
+    downloadedAtIdx: index("file_downloads_downloaded_at_idx").on(t.downloadedAt),
+    countryIdx: index("file_downloads_country_idx").on(t.countryCode),
+  }),
+);
+
 export const certificateRelations = relations(certificates, ({ one, many }) => ({
   result: one(results, {
     fields: [certificates.resultId],

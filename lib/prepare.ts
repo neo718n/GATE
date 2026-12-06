@@ -2,6 +2,7 @@
 // problem set is published; set `href` to make it downloadable.
 
 import type { Locale } from "@/lib/i18n/config";
+import { SAMPLE_SETS_2027, sampleDownloadHref } from "@/lib/samples-2027";
 
 export const PREP_SUBJECTS = ["Mathematics", "English", "Physics", "Chemistry", "Informatics"] as const;
 export type PrepSubject = (typeof PREP_SUBJECTS)[number];
@@ -35,6 +36,13 @@ export type PrepResource = {
   copy: Record<Locale, Copy>;
   /** Unset = announced but not yet published. */
   href?: string;
+  /** Several downloads on one card (e.g. questions + solutions). Takes precedence over `href`. */
+  files?: Array<{ kind: "questions" | "solutions"; href: string }>;
+};
+
+export const PREP_FILE_LABEL: Record<Locale, Record<"questions" | "solutions", string>> = {
+  en: { questions: "Questions", solutions: "Solutions" },
+  ru: { questions: "Задания", solutions: "Решения" },
 };
 
 // Summer 2026 categories: 1 = Grades 1–2 … 5 = Grades 9–11.
@@ -57,4 +65,26 @@ const PAST_PAPERS_2026: PrepResource[] = (["Mathematics", "English"] as const).f
   }),
 );
 
-export const PREP_RESOURCES: PrepResource[] = [...PAST_PAPERS_2026];
+// GATE 2027 sample papers (English versions), downloaded through /api/samples/<id>.
+const SAMPLES_2027: PrepResource[] = SAMPLE_SETS_2027.map((s) => ({
+  id: s.id,
+  kind: "sample" as const,
+  subject: s.subject,
+  bands: [s.band],
+  copy: {
+    en: {
+      title: `GATE 2027 · ${s.subject} · Category ${s.category}`,
+      note: `Grades ${s.grades} · sample questions + full solutions (English)`,
+    },
+    ru: {
+      title: `GATE 2027 · ${PREP_SUBJECT_RU[s.subject]} · Категория ${s.category}`,
+      note: `${s.grades} классы · примеры задач и решения (на английском)`,
+    },
+  },
+  files: [
+    { kind: "questions" as const, href: sampleDownloadHref(s.questions.id) },
+    { kind: "solutions" as const, href: sampleDownloadHref(s.solutions.id) },
+  ],
+}));
+
+export const PREP_RESOURCES: PrepResource[] = [...PAST_PAPERS_2026, ...SAMPLES_2027];

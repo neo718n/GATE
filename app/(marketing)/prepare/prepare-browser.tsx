@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import { Link, useLocale } from "@/lib/i18n/client";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { ArrowUpRight, FileText, Lock } from "lucide-react";
+import { ArrowUpRight, Download, FileText, Lock } from "lucide-react";
 import {
   GRADE_BANDS,
+  PREP_FILE_LABEL,
   PREP_KIND_LABEL,
   PREP_RESOURCES,
   PREP_SUBJECTS,
@@ -130,7 +131,7 @@ export function PrepareBrowser() {
                             <span className="text-[15px] font-semibold leading-snug text-ink">{r.copy[locale].title}</span>
                             {r.copy[locale].note && <span className="text-[12px] text-ink-3">{r.copy[locale].note}</span>}
                           </div>
-                          {r.href ? (
+                          {r.files ? null : r.href ? (
                             <ArrowUpRight className="h-5 w-5 shrink-0 text-ink-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                           ) : (
                             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-3">
@@ -150,7 +151,26 @@ export function PrepareBrowser() {
                           exit={{ opacity: 0, scale: 0.96 }}
                           transition={{ type: "spring", stiffness: 300, damping: 30 }}
                         >
-                          {r.href ? (
+                          {r.files ? (
+                            <div className={cn(cls, "flex-col items-stretch gap-4 sm:flex-row sm:items-center")}>
+                              <div className="flex min-w-0 flex-1 items-center gap-4">{body}</div>
+                              <div className="flex shrink-0 gap-2">
+                                {r.files.map((f) => (
+                                  // Plain <a>: /api routes are never localised, and the route
+                                  // logs the download before redirecting to the PDF.
+                                  <a
+                                    key={f.kind}
+                                    href={f.href}
+                                    rel="nofollow"
+                                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[12px] font-semibold text-ink transition-colors hover:border-gate-gold hover:text-gate-gold"
+                                  >
+                                    <Download className="h-3.5 w-3.5" aria-hidden />
+                                    {PREP_FILE_LABEL[locale][f.kind]}
+                                  </a>
+                                ))}
+                              </div>
+                            </div>
+                          ) : r.href ? (
                             <Link href={r.href} className={cn(cls, "hover:border-gate-gold hover:shadow-[0_20px_40px_-25px_rgba(11,31,58,0.4)]")}>
                               {body}
                             </Link>
