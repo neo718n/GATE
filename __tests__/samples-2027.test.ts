@@ -32,3 +32,12 @@ describe("GATE 2027 sample papers catalog", () => {
     expect(sampleDownloadHref("x")).toBe("/api/samples/x");
   });
 });
+
+describe("grade bands", () => {
+  it("keeps 9–10 and 11–12 as separate bands", async () => {
+    const { GRADE_BANDS } = await import("@/lib/prepare");
+    expect(GRADE_BANDS).toEqual(["1–2", "3–4", "5–6", "7–8", "9–10", "11–12"]);
+    expect(findSampleFile("s27-math-c5-q") && SAMPLE_SETS_2027.find((s) => s.id === "s27-math-c5")?.band).toBe("9–10");
+    expect(SAMPLE_SETS_2027.find((s) => s.id === "s27-math-c6")?.band).toBe("11–12");
+  });
+});

@@ -39,8 +39,8 @@ const CATEGORY_BAND: Record<number, GradeBand> = {
   2: "3–4",
   3: "5–6",
   4: "7–8",
-  5: "9–12",
-  6: "9–12",
+  5: "9–10",
+  6: "11–12",
 };
 
 export type SampleFileKind = "questions" | "solutions";

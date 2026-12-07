@@ -15,7 +15,8 @@ export const PREP_SUBJECT_RU: Record<PrepSubject, string> = {
   Informatics: "Информатика",
 };
 
-export const GRADE_BANDS = ["1–2", "3–4", "5–6", "7–8", "9–12"] as const;
+// GATE 2027 categories: 1–2, 3–4, 5–6, 7–8, 9–10, 11–12.
+export const GRADE_BANDS = ["1–2", "3–4", "5–6", "7–8", "9–10", "11–12"] as const;
 export type GradeBand = (typeof GRADE_BANDS)[number];
 
 export type PrepKind = "past-paper" | "sample";
@@ -45,15 +46,21 @@ export const PREP_FILE_LABEL: Record<Locale, Record<"questions" | "solutions", s
   ru: { questions: "Задания", solutions: "Решения" },
 };
 
-// Summer 2026 categories: 1 = Grades 1–2 … 5 = Grades 9–11.
+// Summer 2026 had 5 categories: 1 = Grades 1–2 … 5 = Grades 9–11.
+const BANDS_2026: Array<{ grades: string; bands: GradeBand[] }> = [
+  { grades: "1–2", bands: ["1–2"] },
+  { grades: "3–4", bands: ["3–4"] },
+  { grades: "5–6", bands: ["5–6"] },
+  { grades: "7–8", bands: ["7–8"] },
+  { grades: "9–11", bands: ["9–10", "11–12"] },
+];
 const PAST_PAPERS_2026: PrepResource[] = (["Mathematics", "English"] as const).flatMap((subject) =>
-  GRADE_BANDS.map((band, i) => {
-    const grades = band === "9–12" ? "9–11" : band;
+  BANDS_2026.map(({ grades, bands }, i) => {
     return {
       id: `2026-${subject}-${i + 1}`,
       kind: "past-paper" as const,
       subject,
-      bands: [band],
+      bands,
       copy: {
         en: { title: `Summer 2026 · ${subject} · Category ${i + 1}`, note: `Grades ${grades} · paper + answer key` },
         ru: {
