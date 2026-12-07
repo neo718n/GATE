@@ -18,8 +18,9 @@ function tally<T>(items: T[], key: (t: T) => string) {
 
 const daysAgo = (n: number) => new Date().getTime() - n * 86_400_000;
 
-const BANDS = ["1–2", "3–4", "5–6", "7–8", "9–12"];
-const bandOf = (g: number) => BANDS[g <= 2 ? 0 : g <= 4 ? 1 : g <= 6 ? 2 : g <= 8 ? 3 : 4];
+// GATE 2027 categories: 1–2, 3–4, 5–6, 7–8, 9–10, 11–12.
+const BANDS = ["1–2", "3–4", "5–6", "7–8", "9–10", "11–12"];
+const bandOf = (g: number) => BANDS[Math.min(5, Math.max(0, Math.ceil(g / 2) - 1))];
 
 const T = {
   en: {
