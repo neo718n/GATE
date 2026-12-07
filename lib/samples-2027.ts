@@ -131,7 +131,10 @@ function pastFile(subject: SampleSubject, category: number, kind: SampleFileKind
   };
 }
 
-const PAST_SUBJECT_CATEGORIES_2026: Array<[SampleSubject, number[]]> = [["Mathematics", [1, 2, 3, 4, 5, 6]]];
+const PAST_SUBJECT_CATEGORIES_2026: Array<[SampleSubject, number[]]> = [
+  ["Mathematics", [1, 2, 3, 4, 5, 6]],
+  ["English", [1, 2, 3, 4, 5, 6]],
+];
 
 export const PAST_SETS_2026: SampleSet[] = PAST_SUBJECT_CATEGORIES_2026.flatMap(([subject, cats]) =>
   cats.map((category) => ({

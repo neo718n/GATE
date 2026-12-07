@@ -48,33 +48,6 @@ export const PREP_FILE_LABEL: Record<Locale, Record<"questions" | "solutions", s
   ru: { questions: "Задания", solutions: "Решения" },
 };
 
-// Summer 2026 had 5 categories: 1 = Grades 1–2 … 5 = Grades 9–11.
-const BANDS_2026: Array<{ grades: string; bands: GradeBand[] }> = [
-  { grades: "1–2", bands: ["1–2"] },
-  { grades: "3–4", bands: ["3–4"] },
-  { grades: "5–6", bands: ["5–6"] },
-  { grades: "7–8", bands: ["7–8"] },
-  { grades: "9–11", bands: ["9–10", "11–12"] },
-];
-// English Summer 2026 papers: announced, not yet published.
-const PAST_PAPERS_2026_SOON: PrepResource[] = (["English"] as const).flatMap((subject) =>
-  BANDS_2026.map(({ grades, bands }, i) => {
-    return {
-      id: `2026-${subject}-${i + 1}`,
-      kind: "past-paper" as const,
-      subject,
-      bands,
-      copy: {
-        en: { title: `Summer 2026 · ${subject} · Category ${i + 1}`, note: `Grades ${grades} · paper + answer key` },
-        ru: {
-          title: `Лето 2026 · ${PREP_SUBJECT_RU[subject]} · Категория ${i + 1}`,
-          note: `${grades} классы · задания и ответы`,
-        },
-      },
-    };
-  }),
-);
-
 // GATE 2027 sample papers (English versions), downloaded through /api/samples/<id>.
 const SAMPLES_2027: PrepResource[] = SAMPLE_SETS_2027.map((s) => ({
   id: s.id,
@@ -111,4 +84,4 @@ const PAST_PAPERS_2026: PrepResource[] = PAST_SETS_2026.map((s) => ({
   sample: s,
 }));
 
-export const PREP_RESOURCES: PrepResource[] = [...SAMPLES_2027, ...PAST_PAPERS_2026, ...PAST_PAPERS_2026_SOON];
+export const PREP_RESOURCES: PrepResource[] = [...SAMPLES_2027, ...PAST_PAPERS_2026];

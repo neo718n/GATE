@@ -1,7 +1,7 @@
 // Upload the GATE 2027 English sample papers (questions + solutions) to R2.
 // Usage:
 //   npx tsx scripts/upload-sample-papers.ts <deliveryFolder> [--dry-run]
-//   npx tsx scripts/upload-sample-papers.ts <past_papers/summer_2026_math> --past-2026 [--dry-run]
+//   npx tsx scripts/upload-sample-papers.ts <past_papers/summer_2026_math> --past-2026 --subject Mathematics [--dry-run]
 // <deliveryFolder> is e.g. ../GATE_2027_items/_delivery/GATE2027_Samples_2026-12-07
 // (subfolders <Subject>/1_Questions_EN and <Subject>/3_Solutions).
 // Objects are private; the site serves them via /api/samples/<id> (presigned).
@@ -28,7 +28,9 @@ async function main() {
   }
   const root = resolve(folderArg);
   const { SAMPLE_FILES_2027, PAST_FILES_2026 } = await import("../lib/samples-2027");
-  const FILES = past ? PAST_FILES_2026 : SAMPLE_FILES_2027;
+  const subjIdx = process.argv.indexOf("--subject");
+  const onlySubject = subjIdx > 0 ? process.argv[subjIdx + 1] : null; // e.g. Mathematics | English
+  const FILES = (past ? PAST_FILES_2026 : SAMPLE_FILES_2027).filter((f) => !onlySubject || f.subject === onlySubject);
 
   // 1. Every expected file must exist locally before anything is uploaded.
   const plan: Array<{ path: string; key: string; filename: string; bytes: number }> = [];

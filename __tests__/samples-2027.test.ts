@@ -45,12 +45,12 @@ describe("grade bands", () => {
 describe("Summer 2026 past papers", () => {
   it("publishes Math Cat 1–6 (old 9–12 split into 9–10 and 11–12)", async () => {
     const { PAST_SETS_2026, PAST_FILES_2026 } = await import("@/lib/samples-2027");
-    expect(PAST_SETS_2026.map((s) => `${s.category}:${s.band}`)).toEqual([
+    expect(PAST_SETS_2026.filter((s) => s.subject === "Mathematics").map((s) => `${s.category}:${s.band}`)).toEqual([
       "1:1–2", "2:3–4", "3:5–6", "4:7–8", "5:9–10", "6:11–12",
     ]);
-    expect(PAST_FILES_2026).toHaveLength(12);
+    expect(PAST_FILES_2026).toHaveLength(24);
     expect(findSampleFile("p26-math-c6-s")?.filename).toBe("GATE2026_Summer_Math_Cat6_Grades_11-12_Solutions_EN.pdf");
-    const past = PREP_RESOURCES.filter((r) => r.kind === "past-paper" && r.sample);
-    expect(past).toHaveLength(6);
+    const past = PREP_RESOURCES.filter((r) => r.kind === "past-paper");
+    expect(past).toHaveLength(12);
   });
 });
