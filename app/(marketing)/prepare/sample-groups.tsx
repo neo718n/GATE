@@ -26,18 +26,16 @@ const T = {
     category: (c: number) => `Category ${c}`,
     q: "Questions",
     s: "Solutions",
-    pp: (n: number) => `${n} pp`,
-    aria: (subj: string, g: string, kind: "q" | "s", n: number) =>
-      `Download ${subj}, grades ${g}, ${kind === "q" ? "questions" : "solutions"} (PDF, ${n} pages)`,
+    aria: (subj: string, g: string, kind: "q" | "s") =>
+      `Download ${subj}, grades ${g}, ${kind === "q" ? "questions" : "solutions"} (PDF)`,
   },
   ru: {
     grades: (g: string) => `${g} классы`,
     category: (c: number) => `Категория ${c}`,
     q: "Задания",
     s: "Решения",
-    pp: (n: number) => `${n} стр.`,
-    aria: (subj: string, g: string, kind: "q" | "s", n: number) =>
-      `Скачать: ${subj.toLowerCase()}, ${g} классы, ${kind === "q" ? "задания" : "решения"} (PDF, ${n} стр.)`,
+    aria: (subj: string, g: string, kind: "q" | "s") =>
+      `Скачать: ${subj.toLowerCase()}, ${g} классы, ${kind === "q" ? "задания" : "решения"} (PDF)`,
   },
 } as const;
 
@@ -51,13 +49,11 @@ function FileLink({
   label,
   aria,
   variant,
-  locale,
 }: {
   file: SampleFile;
   label: string;
   aria: string;
   variant: "primary" | "secondary";
-  locale: Locale;
 }) {
   return (
     // Plain <a>: /api routes are not localised; the route logs the download, then redirects.
@@ -69,7 +65,6 @@ function FileLink({
     >
       <Download className="size-3.5" aria-hidden />
       {label}
-      <span className="font-normal tabular-nums opacity-60">· {T[locale].pp(file.pages)}</span>
     </a>
   );
 }
@@ -135,16 +130,14 @@ export function SampleGroups({ items, locale }: { items: PrepResource[]; locale:
                         <FileLink
                           file={s.questions}
                           label={t.q}
-                          aria={t.aria(subjectName, s.grades, "q", s.questions.pages)}
+                          aria={t.aria(subjectName, s.grades, "q")}
                           variant="primary"
-                          locale={locale}
                         />
                         <FileLink
                           file={s.solutions}
                           label={t.s}
-                          aria={t.aria(subjectName, s.grades, "s", s.solutions.pages)}
+                          aria={t.aria(subjectName, s.grades, "s")}
                           variant="secondary"
-                          locale={locale}
                         />
                       </div>
                     </motion.li>
