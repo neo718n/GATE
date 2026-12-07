@@ -1,6 +1,7 @@
 // Upload the GATE 2027 English sample papers (questions + solutions) to R2.
 // Usage:
 //   npx tsx scripts/upload-sample-papers.ts <deliveryFolder> [--dry-run]
+//   npx tsx scripts/upload-sample-papers.ts <past_papers/summer_2026_math> --past-2026 [--dry-run]
 // <deliveryFolder> is e.g. ../GATE_2027_items/_delivery/GATE2027_Samples_2026-12-07
 // (subfolders <Subject>/1_Questions_EN and <Subject>/3_Solutions).
 // Objects are private; the site serves them via /api/samples/<id> (presigned).
@@ -20,19 +21,23 @@ const SUBJECT_DIR: Record<string, string> = {
 async function main() {
   const folderArg = process.argv[2];
   const dryRun = process.argv.includes("--dry-run");
+  const past = process.argv.includes("--past-2026");
   if (!folderArg) {
     console.error("Usage: npx tsx scripts/upload-sample-papers.ts <deliveryFolder> [--dry-run]");
     process.exit(1);
   }
   const root = resolve(folderArg);
-  const { SAMPLE_FILES_2027 } = await import("../lib/samples-2027");
+  const { SAMPLE_FILES_2027, PAST_FILES_2026 } = await import("../lib/samples-2027");
+  const FILES = past ? PAST_FILES_2026 : SAMPLE_FILES_2027;
 
   // 1. Every expected file must exist locally before anything is uploaded.
   const plan: Array<{ path: string; key: string; filename: string; bytes: number }> = [];
   const missing: string[] = [];
-  for (const f of SAMPLE_FILES_2027) {
-    const sub = f.kind === "questions" ? "1_Questions_EN" : "3_Solutions";
-    const path = resolve(root, SUBJECT_DIR[f.subject], sub, f.filename);
+  for (const f of FILES) {
+    // Samples: <Subject>/1_Questions_EN | 3_Solutions. Past papers: EN | Solutions.
+    const path = past
+      ? resolve(root, f.kind === "questions" ? "EN" : "Solutions", f.filename)
+      : resolve(root, SUBJECT_DIR[f.subject], f.kind === "questions" ? "1_Questions_EN" : "3_Solutions", f.filename);
     try {
       const s = await stat(path);
       plan.push({ path, key: f.key, filename: f.filename, bytes: s.size });

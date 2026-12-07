@@ -2,7 +2,7 @@
 // problem set is published; set `href` to make it downloadable.
 
 import type { Locale } from "@/lib/i18n/config";
-import { SAMPLE_SETS_2027, sampleDownloadHref, type SampleSet } from "@/lib/samples-2027";
+import { PAST_SETS_2026, SAMPLE_SETS_2027, sampleDownloadHref, type SampleSet } from "@/lib/samples-2027";
 
 export const PREP_SUBJECTS = ["Mathematics", "English", "Physics", "Chemistry", "Informatics"] as const;
 export type PrepSubject = (typeof PREP_SUBJECTS)[number];
@@ -56,7 +56,8 @@ const BANDS_2026: Array<{ grades: string; bands: GradeBand[] }> = [
   { grades: "7–8", bands: ["7–8"] },
   { grades: "9–11", bands: ["9–10", "11–12"] },
 ];
-const PAST_PAPERS_2026: PrepResource[] = (["Mathematics", "English"] as const).flatMap((subject) =>
+// English Summer 2026 papers: announced, not yet published.
+const PAST_PAPERS_2026_SOON: PrepResource[] = (["English"] as const).flatMap((subject) =>
   BANDS_2026.map(({ grades, bands }, i) => {
     return {
       id: `2026-${subject}-${i + 1}`,
@@ -97,4 +98,17 @@ const SAMPLES_2027: PrepResource[] = SAMPLE_SETS_2027.map((s) => ({
   sample: s,
 }));
 
-export const PREP_RESOURCES: PrepResource[] = [...SAMPLES_2027, ...PAST_PAPERS_2026];
+// Summer 2026 past papers (English versions), same download route and row layout.
+const PAST_PAPERS_2026: PrepResource[] = PAST_SETS_2026.map((s) => ({
+  id: s.id,
+  kind: "past-paper" as const,
+  subject: s.subject,
+  bands: [s.band],
+  copy: {
+    en: { title: `${s.subject} · Grades ${s.grades}`, note: `Category ${s.category}` },
+    ru: { title: `${PREP_SUBJECT_RU[s.subject]} · ${s.grades} классы`, note: `Категория ${s.category}` },
+  },
+  sample: s,
+}));
+
+export const PREP_RESOURCES: PrepResource[] = [...SAMPLES_2027, ...PAST_PAPERS_2026, ...PAST_PAPERS_2026_SOON];

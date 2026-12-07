@@ -111,10 +111,46 @@ export const SAMPLE_SETS_2027: SampleSet[] = SUBJECT_CATEGORIES.flatMap(([subjec
   })),
 );
 
+// Summer 2026 past papers (English versions). The 2026 Category 5 paper
+// (grades 9–12) is published as Category 5 (9–10) and Category 6 (11–12) with
+// identical content, to match the 2027 categories.
+export const PAST_R2_PREFIX = "past/2026-summer";
+
+function pastFile(subject: SampleSubject, category: number, kind: SampleFileKind): SampleFile {
+  const grades = CATEGORY_GRADES[category];
+  const base = `GATE2026_Summer_${FILE_SUBJECT[subject]}_Cat${category}_Grades_${grades}`;
+  const filename = kind === "questions" ? `${base}_EN.pdf` : `${base}_Solutions_EN.pdf`;
+  return {
+    id: `p26-${SLUG[subject]}-c${category}-${kind === "questions" ? "q" : "s"}`,
+    subject,
+    category,
+    kind,
+    key: `${PAST_R2_PREFIX}/${SLUG[subject]}/${filename}`,
+    filename,
+    pages: 0,
+  };
+}
+
+const PAST_SUBJECT_CATEGORIES_2026: Array<[SampleSubject, number[]]> = [["Mathematics", [1, 2, 3, 4, 5, 6]]];
+
+export const PAST_SETS_2026: SampleSet[] = PAST_SUBJECT_CATEGORIES_2026.flatMap(([subject, cats]) =>
+  cats.map((category) => ({
+    id: `p26-${SLUG[subject]}-c${category}`,
+    subject,
+    category,
+    grades: CATEGORY_GRADES[category].replace("-", "–"),
+    band: CATEGORY_BAND[category],
+    questions: pastFile(subject, category, "questions"),
+    solutions: pastFile(subject, category, "solutions"),
+  })),
+);
+
 export const SAMPLE_FILES_2027: SampleFile[] = SAMPLE_SETS_2027.flatMap((s) => [s.questions, s.solutions]);
+export const PAST_FILES_2026: SampleFile[] = PAST_SETS_2026.flatMap((s) => [s.questions, s.solutions]);
 
-const BY_ID = new Map(SAMPLE_FILES_2027.map((f) => [f.id, f]));
+const BY_ID = new Map([...SAMPLE_FILES_2027, ...PAST_FILES_2026].map((f) => [f.id, f]));
 
+/** Any downloadable file served by /api/samples/<id> (2027 samples and 2026 past papers). */
 export function findSampleFile(id: string): SampleFile | undefined {
   return BY_ID.get(id);
 }

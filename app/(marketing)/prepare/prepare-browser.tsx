@@ -117,13 +117,15 @@ export function PrepareBrowser() {
               </motion.span>
             </div>
 
-            {kind === "sample" && (
-              <p className="-mt-2 text-[15px] text-ink-2">
-                {ru
+            <p className="-mt-2 text-[15px] text-ink-2">
+              {kind === "sample"
+                ? ru
                   ? "12 задач в каждом варианте и подробные решения. PDF на английском языке."
-                  : "12 problems per paper, with full worked solutions. PDF, in English."}
-              </p>
-            )}
+                  : "12 problems per paper, with full worked solutions. PDF, in English."
+                : ru
+                  ? "Задания лета 2026 года с подробными решениями. PDF на английском языке."
+                  : "The Summer 2026 papers, with full worked solutions. PDF, in English."}
+            </p>
 
             {items.length === 0 ? (
               <p className="rounded-[1.5rem] border border-dashed border-ink/15 px-6 py-10 text-center text-[15px] text-ink-3">
@@ -136,10 +138,13 @@ export function PrepareBrowser() {
             ) : kind === "sample" ? (
               <SampleGroups items={items} locale={locale} />
             ) : (
+              <>
+              {items.some((r) => r.sample) && <SampleGroups items={items.filter((r) => r.sample)} locale={locale} />}
+              {items.some((r) => !r.sample) && (
               <LayoutGroup>
                 <motion.ul layout className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                   <AnimatePresence mode="popLayout">
-                    {items.map((r) => {
+                    {items.filter((r) => !r.sample).map((r) => {
                       const body = (
                         <>
                           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-ivory-2 text-gate-gold">
@@ -201,6 +206,8 @@ export function PrepareBrowser() {
                   </AnimatePresence>
                 </motion.ul>
               </LayoutGroup>
+              )}
+              </>
             )}
           </section>
         );

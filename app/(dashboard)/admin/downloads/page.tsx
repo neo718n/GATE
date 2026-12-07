@@ -3,7 +3,7 @@ import { Clock } from "lucide-react";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { fileDownloads } from "@/lib/db/schema";
-import { SAMPLE_SETS_2027 } from "@/lib/samples-2027";
+import { PAST_SETS_2026, SAMPLE_SETS_2027 } from "@/lib/samples-2027";
 
 // Sample-paper download metrics. Bots (classified by user agent) are excluded.
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -103,7 +103,7 @@ export default async function DownloadsPage() {
     <div className="flex max-w-6xl flex-col gap-8">
       <div className="flex flex-col gap-1.5">
         <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gate-gold">Admin · Prepare</span>
-        <h1 className="font-serif text-4xl font-light text-foreground">Sample paper downloads</h1>
+        <h1 className="font-serif text-4xl font-light text-foreground">Paper downloads</h1>
         <p className="mt-1 text-sm font-light text-foreground/60">
           Anonymous downloads from /prepare. Bots are excluded. &ldquo;People&rdquo; = distinct browsers (cookie), or
           distinct anonymised IPs where no cookie was set.
@@ -147,6 +147,7 @@ export default async function DownloadsPage() {
           <table className="w-full text-xs">
             <thead className="bg-muted/30">
               <tr className="text-left text-[10px] font-semibold uppercase tracking-[0.18em] text-foreground/50">
+                <th className="px-4 py-3">Set</th>
                 <th className="px-4 py-3">Subject</th>
                 <th className="px-4 py-3">Category</th>
                 <th className="px-4 py-3 text-right">Questions</th>
@@ -155,11 +156,15 @@ export default async function DownloadsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {SAMPLE_SETS_2027.map((s) => {
+              {[
+                ...SAMPLE_SETS_2027.map((s) => ({ ...s, set: "Sample 2027" })),
+                ...PAST_SETS_2026.map((s) => ({ ...s, set: "Summer 2026" })),
+              ].map((s) => {
                 const q = fileMap.get(s.questions.id);
                 const so = fileMap.get(s.solutions.id);
                 return (
                   <tr key={s.id}>
+                    <td className="px-4 py-2.5 text-foreground/60">{s.set}</td>
                     <td className="px-4 py-2.5 text-foreground/80">{s.subject}</td>
                     <td className="px-4 py-2.5 text-foreground/70">
                       Cat {s.category} · Grades {s.grades}
