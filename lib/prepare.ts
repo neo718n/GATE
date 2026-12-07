@@ -2,7 +2,7 @@
 // problem set is published; set `href` to make it downloadable.
 
 import type { Locale } from "@/lib/i18n/config";
-import { SAMPLE_SETS_2027, sampleDownloadHref } from "@/lib/samples-2027";
+import { SAMPLE_SETS_2027, sampleDownloadHref, type SampleSet } from "@/lib/samples-2027";
 
 export const PREP_SUBJECTS = ["Mathematics", "English", "Physics", "Chemistry", "Informatics"] as const;
 export type PrepSubject = (typeof PREP_SUBJECTS)[number];
@@ -22,8 +22,8 @@ export type GradeBand = (typeof GRADE_BANDS)[number];
 export type PrepKind = "past-paper" | "sample";
 
 export const PREP_KIND_LABEL: Record<Locale, Record<PrepKind, string>> = {
-  en: { "past-paper": "Past papers", sample: "Sample problems" },
-  ru: { "past-paper": "Задания прошлых лет", sample: "Примеры задач" },
+  en: { "past-paper": "Past papers", sample: "Sample papers" },
+  ru: { "past-paper": "Задания прошлых лет", sample: "Примеры заданий" },
 };
 
 type Copy = { title: string; note?: string };
@@ -39,6 +39,8 @@ export type PrepResource = {
   href?: string;
   /** Several downloads on one card (e.g. questions + solutions). Takes precedence over `href`. */
   files?: Array<{ kind: "questions" | "solutions"; href: string }>;
+  /** Set for GATE 2027 sample papers (rendered as grouped rows). */
+  sample?: SampleSet;
 };
 
 export const PREP_FILE_LABEL: Record<Locale, Record<"questions" | "solutions", string>> = {
@@ -80,18 +82,19 @@ const SAMPLES_2027: PrepResource[] = SAMPLE_SETS_2027.map((s) => ({
   bands: [s.band],
   copy: {
     en: {
-      title: `GATE 2027 · ${s.subject} · Category ${s.category}`,
-      note: `Grades ${s.grades} · sample questions + full solutions (English)`,
+      title: `${s.subject} · Grades ${s.grades}`,
+      note: `Category ${s.category}`,
     },
     ru: {
-      title: `GATE 2027 · ${PREP_SUBJECT_RU[s.subject]} · Категория ${s.category}`,
-      note: `${s.grades} классы · примеры задач и решения (на английском)`,
+      title: `${PREP_SUBJECT_RU[s.subject]} · ${s.grades} классы`,
+      note: `Категория ${s.category}`,
     },
   },
   files: [
     { kind: "questions" as const, href: sampleDownloadHref(s.questions.id) },
     { kind: "solutions" as const, href: sampleDownloadHref(s.solutions.id) },
   ],
+  sample: s,
 }));
 
-export const PREP_RESOURCES: PrepResource[] = [...PAST_PAPERS_2026, ...SAMPLES_2027];
+export const PREP_RESOURCES: PrepResource[] = [...SAMPLES_2027, ...PAST_PAPERS_2026];

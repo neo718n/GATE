@@ -16,8 +16,9 @@ import {
   type PrepSubject,
 } from "@/lib/prepare";
 import { cn } from "@/lib/utils";
+import { SampleGroups } from "./sample-groups";
 
-const KINDS: PrepKind[] = ["past-paper", "sample"];
+const KINDS: PrepKind[] = ["sample", "past-paper"];
 
 function Chip({
   active,
@@ -50,6 +51,15 @@ function Chip({
       {children}
     </button>
   );
+}
+
+function sampleEmpty(subject: PrepSubject | null, band: GradeBand | null, ru: boolean): string {
+  if (subject === "Informatics")
+    return ru ? "Примеры по информатике скоро появятся." : "Informatics samples are coming soon.";
+  const early = band === "1–2" || band === "3–4" || band === "5–6";
+  if ((subject === "Physics" || subject === "Chemistry") && early)
+    return ru ? "Физика и химия — с 7 класса." : "Physics and Chemistry start in grade 7.";
+  return ru ? "Для этого выбора примеров пока нет." : "No sample paper for this choice yet.";
 }
 
 export function PrepareBrowser() {
@@ -107,16 +117,24 @@ export function PrepareBrowser() {
               </motion.span>
             </div>
 
+            {kind === "sample" && (
+              <p className="-mt-2 text-[15px] text-ink-2">
+                {ru
+                  ? "12 задач в каждом варианте и подробные решения. PDF на английском языке."
+                  : "12 problems per paper, with full worked solutions. PDF, in English."}
+              </p>
+            )}
+
             {items.length === 0 ? (
               <p className="rounded-[1.5rem] border border-dashed border-ink/15 px-6 py-10 text-center text-[15px] text-ink-3">
                 {kind === "sample"
-                  ? ru
-                    ? "Примеры задач по каждому предмету появятся здесь до начала следующей программы."
-                    : "Sample problems for each subject will be published here before the next program."
+                  ? sampleEmpty(subject, band, ru)
                   : ru
                     ? "Для этого предмета и класса материалов пока нет."
                     : "Nothing here for this subject and grade yet."}
               </p>
+            ) : kind === "sample" ? (
+              <SampleGroups items={items} locale={locale} />
             ) : (
               <LayoutGroup>
                 <motion.ul layout className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">

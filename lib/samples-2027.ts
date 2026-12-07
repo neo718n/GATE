@@ -55,6 +55,16 @@ export type SampleFile = {
   key: string;
   /** File name offered to the browser. */
   filename: string;
+  /** Page count of the PDF (shown on the button). */
+  pages: number;
+};
+
+// Page counts of the delivered EN PDFs (INDEX.md of the 2026-12-07 delivery).
+const PAGES: Record<SampleSubject, Record<number, [number, number]>> = {
+  Mathematics: { 1: [5, 12], 2: [5, 10], 3: [4, 10], 4: [3, 7], 5: [3, 8], 6: [3, 7] },
+  English: { 1: [3, 6], 2: [3, 6], 3: [3, 6], 4: [3, 6], 5: [3, 6], 6: [3, 6] },
+  Physics: { 4: [6, 10], 5: [6, 10], 6: [6, 11] },
+  Chemistry: { 4: [5, 10], 5: [5, 11], 6: [5, 11] },
 };
 
 export type SampleSet = {
@@ -85,6 +95,7 @@ function file(subject: SampleSubject, category: number, kind: SampleFileKind): S
     kind,
     key: `${SAMPLE_R2_PREFIX}/${SLUG[subject]}/${filename}`,
     filename,
+    pages: PAGES[subject][category][kind === "questions" ? 0 : 1],
   };
 }
 
