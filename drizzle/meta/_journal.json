@@ -176,6 +176,13 @@
       "when": 1797518763191,
       "tag": "0024_application_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797617474885,
+      "tag": "0025_informatics_judge",
+      "breakpoints": true
     }
   ]
 }

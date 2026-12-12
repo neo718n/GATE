@@ -16,7 +16,15 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type {
+  JudgeInfo,
+  ProblemExample,
+  ProblemSubtask,
+  SubtaskResult,
+  TimeMultipliers,
+} from "../judge/types";
 
 // ────────────────────────────────────────────────────────────────────────────
 // Enums
@@ -1731,3 +1739,117 @@ export type RepPayment = typeof repPayments.$inferSelect;
 export type RepPaymentItem = typeof repPaymentItems.$inferSelect;
 export type AccompanyingParent = typeof accompanyingParents.$inferSelect;
 export type RepTeacher = typeof repTeachers.$inferSelect;
+
+// ────────────────────────────────────────────────────────────────────────────
+// Informatics judge (phase 1: Sample sets A/B only). See docs/INFORMATICS_JUDGE.md.
+// Problems are written by scripts/import-informatics-samples.ts; test data
+// lives in R2 (tests_key) as one gzipped tarball per problem.
+// ────────────────────────────────────────────────────────────────────────────
+
+export const informaticsSubmissionStatusEnum = pgEnum("informatics_submission_status", [
+  "queued",
+  "running",
+  "done",
+  "error",
+]);
+
+export const informaticsProblems = pgTable(
+  "informatics_problems",
+  {
+    id: serial("id").primaryKey(),
+    // e.g. "cat4-a-s1-fair-numbers" — stable URL key.
+    slug: text("slug").notNull().unique(),
+    // meta.json id, e.g. "I4-S27-S1".
+    packageId: text("package_id").notNull(),
+    // Always "sample" in phase 1; the importer refuses prelim/final packages.
+    round: text("round").notNull().default("sample"),
+    // "A" | "B"
+    problemSet: text("problem_set").notNull(),
+    category: integer("category").notNull(),
+    slot: integer("slot").notNull(),
+    title: text("title").notNull(),
+    statementMd: text("statement_md").notNull(),
+    // Pre-rendered (KaTeX already applied) statement body without the
+    // examples and subtasks sections, which the UI renders from the columns below.
+    statementHtml: text("statement_html").notNull(),
+    examples: jsonb("examples").$type<ProblemExample[]>().notNull().default([]),
+    timeLimitMs: integer("time_limit_ms").notNull(),
+    memoryLimitMb: integer("memory_limit_mb").notNull(),
+    timeMultipliers: jsonb("time_multipliers").$type<TimeMultipliers>().notNull().default({}),
+    points: integer("points").notNull(),
+    subtasks: jsonb("subtasks").$type<ProblemSubtask[]>().notNull(),
+    // "ncmp" | "wcmp"
+    checker: text("checker").notNull(),
+    testCount: integer("test_count").notNull(),
+    testsKey: text("tests_key").notNull(),
+    testsSha256: text("tests_sha256").notNull(),
+    testsBytes: integer("tests_bytes").notNull(),
+    // Hidden from students until an admin publishes (go-live gate).
+    published: boolean("published").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    categorySetSlot: unique("informatics_problems_cat_set_slot_unique").on(t.category, t.problemSet, t.slot),
+    publishedIdx: index("informatics_problems_published_idx").on(t.published),
+  }),
+);
+
+export const informaticsSubmissions = pgTable(
+  "informatics_submissions",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    problemId: integer("problem_id")
+      .notNull()
+      .references(() => informaticsProblems.id, { onDelete: "cascade" }),
+    // "cpp" | "python"
+    language: text("language").notNull(),
+    code: text("code").notNull(),
+    codeBytes: integer("code_bytes").notNull(),
+    status: informaticsSubmissionStatusEnum("status").notNull().default("queued"),
+    // "OK" | "PARTIAL" | "CE" | "WA" | "TLE" | "MLE" | "RE" | "OLE"; null until done.
+    verdict: text("verdict"),
+    score: integer("score"),
+    maxScore: integer("max_score").notNull(),
+    subtaskResults: jsonb("subtask_results").$type<SubtaskResult[]>(),
+    // Truncated compiler output (CE or warnings).
+    compileLog: text("compile_log"),
+    // Internal failure reason when status = "error" (shown in a generic form).
+    errorMessage: text("error_message"),
+    judgeInfo: jsonb("judge_info").$type<JudgeInfo>(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    startedAt: timestamp("started_at"),
+    finishedAt: timestamp("finished_at"),
+  },
+  (t) => ({
+    userCreatedIdx: index("informatics_submissions_user_created_idx").on(t.userId, t.createdAt),
+    userProblemIdx: index("informatics_submissions_user_problem_idx").on(t.userId, t.problemId),
+    statusIdx: index("informatics_submissions_status_idx").on(t.status),
+    // At most one queued/running submission per user, enforced by the database.
+    oneActivePerUser: uniqueIndex("informatics_submissions_one_active_per_user")
+      .on(t.userId)
+      .where(sql`status in ('queued', 'running')`),
+  }),
+);
+
+export const informaticsProblemRelations = relations(informaticsProblems, ({ many }) => ({
+  submissions: many(informaticsSubmissions),
+}));
+
+export const informaticsSubmissionRelations = relations(informaticsSubmissions, ({ one }) => ({
+  problem: one(informaticsProblems, {
+    fields: [informaticsSubmissions.problemId],
+    references: [informaticsProblems.id],
+  }),
+  user: one(user, {
+    fields: [informaticsSubmissions.userId],
+    references: [user.id],
+  }),
+}));
+
+export type InformaticsProblem = typeof informaticsProblems.$inferSelect;
+export type NewInformaticsProblem = typeof informaticsProblems.$inferInsert;
+export type InformaticsSubmission = typeof informaticsSubmissions.$inferSelect;
