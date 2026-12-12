@@ -14,9 +14,17 @@ function floatEnv(name: string, fallback: number): number {
 /** Max accepted source size (bytes, UTF-8). */
 export const MAX_CODE_BYTES = 64 * 1024;
 
-/** Students see the Informatics area only when this is "1" (admins always do). */
-export function isJudgeEnabled(): boolean {
-  return process.env.INFORMATICS_JUDGE_ENABLED === "1";
+/**
+ * Staged rollout via INFORMATICS_JUDGE_ENABLED:
+ *   unset / anything else → "off"   (no nav link, pages 404, submit refused)
+ *   "admin"               → "admin" (admins and super admins only, for testing)
+ *   "1"                   → "on"    (participants too)
+ */
+export type JudgeMode = "off" | "admin" | "on";
+
+export function judgeMode(): JudgeMode {
+  const v = process.env.INFORMATICS_JUDGE_ENABLED;
+  return v === "1" ? "on" : v === "admin" ? "admin" : "off";
 }
 
 export function judgeConfig() {
