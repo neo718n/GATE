@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Users, GraduationCap, Calendar, BookOpen,
   CreditCard, Bell, Handshake, Briefcase, FileText, BarChart3, Download,
-  Settings2, User, Award, Trophy, FolderOpen, Shield, ShieldCheck, Plug,
+  Settings2, User, Award, Trophy, FolderOpen, Shield, ShieldCheck, Plug, SquareTerminal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +39,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   "/participant/enrollment": BookOpen,
   "/participant/enrollments": GraduationCap,
   "/participant/exams": FileText,
+  "/participant/informatics": SquareTerminal,
   "/participant/results": Award,
   "/participant/certificates": Trophy,
   "/participant/documents": FolderOpen,

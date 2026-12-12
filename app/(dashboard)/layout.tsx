@@ -6,6 +6,7 @@ import { DashboardSidebar } from "@/components/dashboard-sidebar";
 import { SignOutButton } from "@/components/sign-out-button";
 import { DashboardMobileNav } from "@/components/dashboard-mobile-nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { judgeAccessForRole } from "@/lib/informatics/access";
 
 export default async function DashboardLayout({
   children,
@@ -75,6 +76,13 @@ export default async function DashboardLayout({
       { href: "/participant/documents", label: "My Documents" },
     ],
   };
+
+  // Informatics judge: staged rollout (INFORMATICS_JUDGE_ENABLED); no link while it is off.
+  if (judgeAccessForRole(role).canUse && navMap[role]) {
+    const informatics = { href: "/participant/informatics", label: role === "participant" ? "Informatics" : "Informatics Judge" };
+    const at = role === "participant" ? navMap[role].findIndex((l) => l.href === "/participant/exams") + 1 : navMap[role].length;
+    navMap[role].splice(at > 0 ? at : navMap[role].length, 0, informatics);
+  }
 
   const links = navMap[role] ?? navMap.participant;
   const roleLabel = role
