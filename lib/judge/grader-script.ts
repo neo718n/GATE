@@ -32,6 +32,9 @@ ROOT = "/judge"
 TESTS = ROOT + "/tests"
 WORK = ROOT + "/work"
 USER = "judge"
+PY = sys.executable or "python3"
+GXX = shutil.which("g++") or "g++"
+CHILD_PATH = os.environ.get("PATH") or "/usr/local/bin:/usr/bin:/bin"
 OUT_LIMIT = 64 * 1024 * 1024
 LOG_LIMIT = 8000
 CANON = re.compile(rb"^-?(0|[1-9][0-9]*)$")
@@ -112,7 +115,7 @@ def run_limited(cmd, stdin_path, stdout_path, cpu_ms, wall_ms, mem_mb, stderr_pa
     fin = open(stdin_path, "rb") if stdin_path else subprocess.DEVNULL
     fout = open(stdout_path, "wb") if stdout_path else subprocess.DEVNULL
     ferr = open(stderr_path, "wb") if stderr_path else subprocess.DEVNULL
-    env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": WORK, "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {"PATH": CHILD_PATH, "HOME": WORK, "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
     t0 = time.monotonic()
     proc = subprocess.Popen(cmd, stdin=fin, stdout=fout, stderr=ferr, cwd=WORK, env=env,
                             preexec_fn=pre, close_fds=True)
@@ -223,15 +226,16 @@ def cmd_setup(inbox, lang):
     shutil.copyfile(os.path.join(inbox, src), os.path.join(WORK, src))
     os.chown(os.path.join(WORK, src), uid, gid)
     os.chmod(os.path.join(WORK, src), 0o644)
-    emit({"ok": True})
+    gxx = subprocess.run([GXX, "-dumpfullversion"], capture_output=True, text=True).stdout.strip()
+    emit({"ok": True, "toolchain": "g++ " + (gxx or "?") + ", Python " + sys.version.split()[0]})
 
 
 def cmd_compile(lang):
     log = WORK + "/compile.log"
     if lang == "cpp":
-        cmd = ["g++", "-O2", "-std=gnu++20", "-pipe", "-o", WORK + "/sol", WORK + "/sol.cpp"]
+        cmd = [GXX, "-O2", "-std=gnu++20", "-pipe", "-o", WORK + "/sol", WORK + "/sol.cpp"]
     else:
-        cmd = ["python3", "-c", PYCHECK, WORK + "/sol.py"]
+        cmd = [PY, "-c", PYCHECK, WORK + "/sol.py"]
     r = run_limited(cmd, None, None, 30000, 60000, 4096, stderr_path=log, nproc=256, slack_mb=0)
     try:
         with open(log, "rb") as f:
@@ -261,7 +265,7 @@ def cmd_calibrate():
     with open(src, "w") as f:
         f.write(BENCH)
     os.chmod(src, 0o644)
-    c = run_limited(["g++", "-O2", "-o", binp, src], None, None, 30000, 60000, 4096, nproc=256, slack_mb=0)
+    c = run_limited([GXX, "-O2", "-o", binp, src], None, None, 30000, 60000, 4096, nproc=256, slack_mb=0)
     if c["exit"] != 0:
         emit({"ok": False, "benchMs": None})
         return
@@ -279,7 +283,7 @@ def cmd_run(plan_file):
     tl, mem, kind = plan["timeLimitMs"], plan["memoryLimitMb"], plan["checker"]
     wall = tl * 3 + 1000
     deadline = time.monotonic() + plan.get("budgetSec", 240)
-    cmd = [WORK + "/sol"] if plan["language"] == "cpp" else ["python3", "-B", WORK + "/sol.py"]
+    cmd = [WORK + "/sol"] if plan["language"] == "cpp" else [PY, "-B", WORK + "/sol.py"]
     out = WORK + "/out.txt"
     results = {}
     truncated = False

@@ -64,4 +64,6 @@ export interface JudgeInfo {
   timeLimitMs: number;
   compileMs: number | null;
   totalMs: number;
+  /** e.g. "g++ 13.3.0, Python 3.14.0" as reported inside the sandbox. */
+  toolchain?: string;
 }
