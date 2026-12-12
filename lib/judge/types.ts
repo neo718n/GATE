@@ -24,6 +24,10 @@ export interface ProblemSubtask {
   index: number;
   points: number;
   constraints: string | null;
+  /** Statement's "Additional constraints" cell, KaTeX-rendered HTML. */
+  constraintsHtml?: string;
+  /** Statement's "Required subtasks" cell, e.g. "0, 1" or "–". */
+  required?: string;
   /** Test names (e.g. "01") in run order; includes tests of required subtasks. */
   tests: string[];
 }

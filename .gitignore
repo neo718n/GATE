@@ -56,3 +56,6 @@ logs/security/
 
 # Local scratch / temp output (brochure previews, etc.)
 /tmp/
+
+# Informatics importer dry-run output (test tarballs, previews)
+/.informatics-build/
