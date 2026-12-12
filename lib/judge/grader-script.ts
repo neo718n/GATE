@@ -238,7 +238,10 @@ def cmd_setup(inbox, lang):
     shutil.copyfile(os.path.join(inbox, src), os.path.join(WORK, src))
     os.chown(os.path.join(WORK, src), uid, gid)
     os.chmod(os.path.join(WORK, src), 0o644)
-    gxx = subprocess.run([GXX, "-dumpfullversion"], capture_output=True, text=True).stdout.strip()
+    try:
+        gxx = subprocess.run([GXX, "-dumpfullversion"], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        gxx = ""
     emit({"ok": True, "toolchain": "g++ " + (gxx or "?") + ", Python " + sys.version.split()[0]})
 
 
