@@ -31,6 +31,7 @@ import hashlib, json, os, re, shutil, signal, subprocess, sys, tarfile, time, ur
 ROOT = "/judge"
 TESTS = ROOT + "/tests"
 WORK = ROOT + "/work"
+RUN = ROOT + "/run"  # root-only: program output and logs (written through inherited fds)
 USER = "judge"
 PY = sys.executable or "python3"
 GXX = shutil.which("g++") or "g++"
@@ -89,6 +90,12 @@ def judge_ids():
     return p.pw_uid, p.pw_gid
 
 
+def open_private(path):
+    """Open for writing as root without following symlinks (paths live in root-only RUN)."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    return os.fdopen(fd, "wb")
+
+
 def run_limited(cmd, stdin_path, stdout_path, cpu_ms, wall_ms, mem_mb, stderr_path=None, nproc=64, slack_mb=64):
     """Run cmd as the judge user. Returns dict(cpu_ms, rss_kb, wall_ms, exit, sig, wall_killed).
 
@@ -113,8 +120,8 @@ def run_limited(cmd, stdin_path, stdout_path, cpu_ms, wall_ms, mem_mb, stderr_pa
         os.setuid(uid)
 
     fin = open(stdin_path, "rb") if stdin_path else subprocess.DEVNULL
-    fout = open(stdout_path, "wb") if stdout_path else subprocess.DEVNULL
-    ferr = open(stderr_path, "wb") if stderr_path else subprocess.DEVNULL
+    fout = open_private(stdout_path) if stdout_path else subprocess.DEVNULL
+    ferr = open_private(stderr_path) if stderr_path else subprocess.DEVNULL
     env = {"PATH": CHILD_PATH, "HOME": WORK, "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
     t0 = time.monotonic()
     proc = subprocess.Popen(cmd, stdin=fin, stdout=fout, stderr=ferr, cwd=WORK, env=env,
@@ -139,6 +146,11 @@ def run_limited(cmd, stdin_path, stdout_path, cpu_ms, wall_ms, mem_mb, stderr_pa
     try:
         os.killpg(proc.pid, signal.SIGKILL)  # stray children
     except OSError:
+        pass
+    # Children that left the session (setsid) are still the judge user's.
+    try:
+        subprocess.run(["pkill", "-KILL", "-u", USER], capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
         pass
     for f in (fin, fout, ferr):
         if hasattr(f, "close"):
@@ -218,7 +230,7 @@ def cmd_setup(inbox, lang):
         subprocess.run(["useradd", "-M", "-s", "/usr/sbin/nologin", USER], check=True)
     uid, gid = judge_ids()
     os.chmod(inbox, 0o700)
-    for d, mode, owner, group in ((ROOT, 0o711, 0, 0), (TESTS, 0o700, 0, 0), (WORK, 0o755, uid, gid)):
+    for d, mode, owner, group in ((ROOT, 0o711, 0, 0), (TESTS, 0o700, 0, 0), (RUN, 0o700, 0, 0), (WORK, 0o755, uid, gid)):
         os.makedirs(d, exist_ok=True)
         os.chown(d, owner, group)
         os.chmod(d, mode)
@@ -231,7 +243,7 @@ def cmd_setup(inbox, lang):
 
 
 def cmd_compile(lang):
-    log = WORK + "/compile.log"
+    log = RUN + "/compile.log"
     if lang == "cpp":
         cmd = [GXX, "-O2", "-std=gnu++20", "-pipe", "-o", WORK + "/sol", WORK + "/sol.cpp"]
     else:
@@ -284,7 +296,13 @@ def cmd_run(plan_file):
     wall = tl * 3 + 1000
     deadline = time.monotonic() + plan.get("budgetSec", 240)
     cmd = [WORK + "/sol"] if plan["language"] == "cpp" else [PY, "-B", WORK + "/sol.py"]
-    out = WORK + "/out.txt"
+    out = RUN + "/out.txt"
+    # From here on the contestant's program cannot change anything in WORK
+    # (no state carried between tests, no swapping of its own binary).
+    for name in os.listdir(WORK):
+        os.lchown(os.path.join(WORK, name), 0, 0)
+    os.chown(WORK, 0, 0)
+    os.chmod(WORK, 0o755)
     results = {}
     truncated = False
     for st in plan["subtasks"]:
