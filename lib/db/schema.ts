@@ -1555,6 +1555,40 @@ export const accompanyingParents = pgTable(
   (t) => ({ applicationIdx: index("accompanying_parents_application_idx").on(t.applicationId) }),
 );
 
+/**
+ * A participant's result, entered by an admin. Holds totals per topic only:
+ * question texts and answer keys never reach the site.
+ */
+export const applicationResults = pgTable("application_results", {
+  id: serial("id").primaryKey(),
+  applicationId: integer("application_id")
+    .notNull()
+    .unique()
+    .references(() => applications.id, { onDelete: "cascade" }),
+  /** The subject sat, kept even if the application is edited later. */
+  subject: text("subject").notNull(),
+  score: integer("score").notNull(),
+  maxScore: integer("max_score").notNull(),
+  award: awardEnum("award"),
+  topics: jsonb("topics").$type<{ name: string; correct: number; total: number }[]>().notNull(),
+  /** Code of the certificate on /verify, once issued. */
+  certificateCode: text("certificate_code"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/** Representatives see a program's results only once a row exists here. */
+export const resultPublications = pgTable("result_publications", {
+  editionSlug: text("edition_slug").primaryKey(),
+  publishedAt: timestamp("published_at").notNull().defaultNow(),
+  publishedBy: text("published_by").references(() => user.id, { onDelete: "set null" }),
+});
+
+export const applicationResultsRelations = relations(applicationResults, ({ one }) => ({
+  application: one(applications, { fields: [applicationResults.applicationId], references: [applications.id] }),
+}));
+
+export type ApplicationResult = typeof applicationResults.$inferSelect;
+
 /** Teachers travelling with a representative's group. */
 export const repTeachers = pgTable(
   "rep_teachers",

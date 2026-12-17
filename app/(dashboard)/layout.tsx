@@ -22,6 +22,7 @@ export default async function DashboardLayout({
       { href: "/admin/question-providers", label: "Question Providers" },
       { href: "/admin/applications", label: "Applications" },
       { href: "/admin/representatives", label: "Representatives" },
+      { href: "/admin/program-results", label: "Program Results" },
       { href: "/admin/participants", label: "Participants" },
       { href: "/admin/cycles", label: "Assessment Cycles" },
       { href: "/admin/subjects", label: "Subjects" },
@@ -40,6 +41,7 @@ export default async function DashboardLayout({
     admin: [
       { href: "/admin", label: "Overview" },
       { href: "/admin/representatives", label: "Representatives" },
+      { href: "/admin/program-results", label: "Program Results" },
       { href: "/admin/participants", label: "Participants" },
       { href: "/admin/exams", label: "Online Exams" },
       { href: "/admin/results", label: "Results" },

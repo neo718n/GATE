@@ -114,6 +114,7 @@ const T = {
     and: "and",
     rules: "Rules",
     consent: "As the parent or guardian, I consent to the participant taking part in the program.",
+    resultsNote: (p: string | null) => `After the program, ${p ?? "you"} will be able to see the participant's score, award and results by topic.`,
     back: "Back",
     next: "Continue",
     stripe: "Secure payment by Stripe",
@@ -174,6 +175,7 @@ const T = {
     and: "и",
     rules: "Правила",
     consent: "Как родитель или законный представитель, я даю согласие на участие ребёнка в программе.",
+    resultsNote: (p: string | null) => `После программы балл, награду и результаты участника по темам ${p ? `сможет увидеть ${p}` : "сможете увидеть вы"}.`,
     back: "Назад",
     next: "Далее",
     stripe: "Безопасная оплата через Stripe",
@@ -507,6 +509,11 @@ export function ApplicationForm({
                     <Confirm checked={values.confirmGuardian} onChange={(v) => set("confirmGuardian", v)} error={errors.confirmGuardian}>
                       {t.consent}
                     </Confirm>
+                  )}
+                  {mode !== "individual" && (
+                    <p className="text-[13px] leading-relaxed text-ink-2">
+                      {t.resultsNote(mode === "rep" ? null : (partnerName ?? ""))}
+                    </p>
                   )}
                 </div>
                 {errors.form && <p className="rounded-2xl bg-[#b03030]/10 px-4 py-3 text-[13px] font-medium text-[#b03030]">{errors.form}</p>}

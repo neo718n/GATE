@@ -5,6 +5,9 @@ import { accompanyingParents, applications } from "@/lib/db/schema";
 import { requireRep } from "@/lib/reps/auth";
 import { PageTitle } from "@/components/rep/rep-shell";
 import { StudentEditor } from "@/components/rep/student-editor";
+import { ResultCard } from "@/components/rep/results";
+import { getLocale } from "@/lib/i18n/server";
+import { publishedResult } from "@/lib/results/queries";
 import { ParentsPanel, PaymentLinkCard } from "@/components/rep/student-extras";
 import { repUpdateStudent } from "@/lib/actions/applications";
 import { payUrl } from "@/lib/portal-urls";
@@ -19,12 +22,14 @@ export default async function EditStudentPage({ params }: { params: Promise<{ id
     with: { parents: { where: isNull(accompanyingParents.cancelledAt), orderBy: asc(accompanyingParents.id) } },
   });
   if (!s || s.status === "cancelled") notFound();
+  const result = await publishedResult(s.id, s.editionSlug);
   const unpaidParents = s.parents.filter((p) => !p.paidAt).length;
   const dueCents = (s.status === "paid" ? 0 : REP_PRICE_CENTS.student) + unpaidParents * REP_PRICE_CENTS.parent;
 
   return (
     <>
       <PageTitle eyebrow={s.reference} title={`${s.firstName} ${s.lastName}`} />
+      {result && <ResultCard result={result} locale={await getLocale()} />}
       <div className="mb-8 grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <ParentsPanel
           studentId={s.id}

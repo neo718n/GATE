@@ -8,14 +8,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { motion } from "motion/react";
 import { Toaster } from "sonner";
-import { CreditCard, GraduationCap, LayoutGrid, Link2, LogOut, Plus, Users } from "lucide-react";
+import { Award, CreditCard, GraduationCap, LayoutGrid, Link2, LogOut, Plus, Users } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { repSignOut } from "@/lib/actions/applications";
 import { cn } from "@/lib/utils";
 
 const NAV_LABELS = {
-  en: { overview: "Overview", students: "Students", teachers: "Teachers", payments: "Payments", links: "Registration links", add: "Add student", signOut: "Sign out", badge: "Partners" },
-  ru: { overview: "Обзор", students: "Ученики", teachers: "Учителя", payments: "Оплата", links: "Ссылки для регистрации", add: "Добавить ученика", signOut: "Выйти", badge: "Партнёрам" },
+  en: { overview: "Overview", students: "Students", teachers: "Teachers", payments: "Payments", results: "Results", links: "Registration links", add: "Add student", signOut: "Sign out", badge: "Partners" },
+  ru: { overview: "Обзор", students: "Ученики", teachers: "Учителя", payments: "Оплата", results: "Результаты", links: "Ссылки для регистрации", add: "Добавить ученика", signOut: "Выйти", badge: "Партнёрам" },
 };
 
 const NAV_ITEMS = [
@@ -23,6 +23,7 @@ const NAV_ITEMS = [
   { href: "/students", key: "students", icon: Users },
   { href: "/teachers", key: "teachers", icon: GraduationCap },
   { href: "/payments", key: "payments", icon: CreditCard },
+  { href: "/results", key: "results", icon: Award },
   { href: "/links", key: "links", icon: Link2 },
 ] as const;
 
