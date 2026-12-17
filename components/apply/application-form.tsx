@@ -456,7 +456,7 @@ export function ApplicationForm({
                 <Field label={t.preferred} error={errors.contactMethod}>
                   <ChipGroup
                     layoutGroup="contact"
-                    columns="flex flex-wrap *:min-w-26 *:flex-1"
+                    columns="grid-cols-2 *:last:col-span-2 sm:grid-cols-6 sm:*:col-span-2 sm:*:nth-[n+4]:col-span-3"
                     value={values.contactMethod}
                     onChange={(v) => set("contactMethod", v)}
                     options={CONTACT_METHODS.map((c) => ({ value: c.value, label: methodLabel(c, locale) }))}
