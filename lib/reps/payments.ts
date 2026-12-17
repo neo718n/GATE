@@ -199,10 +199,15 @@ async function openPayment(input: PaymentInput, bank?: BankDetails): Promise<{ o
   return { ok: true, payment, quote: q };
 }
 
-async function freeInvoiceNumber(): Promise<string> {
+/** Representatives' payments and individual applications share one set of numbers. */
+export async function freeInvoiceNumber(): Promise<string> {
   for (;;) {
     const number = invoiceNumber();
-    if (!(await db.query.repPayments.findFirst({ where: eq(repPayments.invoiceNumber, number), columns: { id: true } }))) return number;
+    const used = await Promise.all([
+      db.query.repPayments.findFirst({ where: eq(repPayments.invoiceNumber, number), columns: { id: true } }),
+      db.query.applications.findFirst({ where: eq(applications.invoiceNumber, number), columns: { id: true } }),
+    ]);
+    if (!used.some(Boolean)) return number;
   }
 }
 

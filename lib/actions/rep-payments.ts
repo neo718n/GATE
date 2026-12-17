@@ -10,7 +10,7 @@ import { localizePath } from "@/lib/i18n/config";
 import { getLocale } from "@/lib/i18n/server";
 import { PARTNERS_URL, payUrl } from "@/lib/portal-urls";
 import { hasAccess, requireRep } from "@/lib/reps/auth";
-import type { BillTo } from "@/lib/reps/invoice";
+import { familyBillTo, type BillTo } from "@/lib/reps/invoice";
 import { cancelBankTransfer, startBankTransfer, startRepCheckout, type CheckoutResult, type PaymentFailure } from "@/lib/reps/payments";
 import { billingSchema, fieldErrors } from "@/lib/reps/validation";
 
@@ -113,10 +113,7 @@ export async function familyPay(token: string): Promise<CheckoutResult> {
     editionSlug: student.editionSlug,
     selection: { students: [student.id], parents: student.parents.map((p) => p.id), teachers: [] },
     payer: "family",
-    billTo: {
-      name: student.guardianName,
-      lines: [`Parent or guardian of ${student.firstName} ${student.lastName}`, `${student.city}, ${student.country}`, student.email],
-    },
+    billTo: familyBillTo(student),
     email: student.email,
     locale,
     successUrl: `${page}?done=1`,

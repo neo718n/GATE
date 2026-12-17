@@ -7,7 +7,7 @@ import { stripe } from "@/lib/stripe";
 import { getEdition } from "@/lib/editions";
 import { localizeEdition, subjectLabel } from "@/lib/editions-ru";
 import { CONTACT_METHODS } from "@/lib/applications/schema";
-import { sendApplicationConfirmation } from "@/lib/applications/email";
+import { settleApplication } from "@/lib/applications/payment";
 import { Link } from "@/lib/i18n/client";
 import type { Locale } from "@/lib/i18n/config";
 import { getLocale } from "@/lib/i18n/server";
@@ -34,6 +34,7 @@ const T = {
     subjectGrade: "Subject · Grade",
     grade: (g: number) => `Grade ${g}`,
     paid: "Paid",
+    invoice: "Download invoice (PDF)",
     sentTo: "Confirmation sent to",
     back: "Back to gate-assessment.org",
   },
@@ -52,6 +53,7 @@ const T = {
     subjectGrade: "Предмет · класс",
     grade: (g: number) => `${g} класс`,
     paid: "Оплачено",
+    invoice: "Скачать счёт (PDF)",
     sentTo: "Подтверждение отправлено на",
     back: "Вернуться на gate-assessment.org",
   },
@@ -64,19 +66,8 @@ async function loadAndReconcile(reference: string, locale: Locale) {
   if (app && app.status === "pending_payment" && app.stripeCheckoutSessionId) {
     try {
       const session = await stripe.checkout.sessions.retrieve(app.stripeCheckoutSessionId);
-      if (session.payment_status === "paid") {
-        [app] = await db
-          .update(applications)
-          .set({
-            status: "paid",
-            paidAt: new Date(),
-            stripePaymentIntentId: (session.payment_intent as string | null) ?? null,
-            updatedAt: new Date(),
-          })
-          .where(eq(applications.id, app.id))
-          .returning();
-        await sendApplicationConfirmation(app, locale).catch((e) => console.error("Application email failed:", e));
-      }
+      await settleApplication(app.id, session, locale);
+      app = await db.query.applications.findFirst({ where: eq(applications.id, app.id) });
     } catch (e) {
       console.error("Stripe reconcile failed:", e);
     }
@@ -84,10 +75,10 @@ async function loadAndReconcile(reference: string, locale: Locale) {
   return app;
 }
 
-export default async function SuccessPage({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
+export default async function SuccessPage({ searchParams }: { searchParams: Promise<{ ref?: string; session?: string }> }) {
   const locale = await getLocale();
   const t = T[locale];
-  const { ref } = await searchParams;
+  const { ref, session } = await searchParams;
   const app = ref ? await loadAndReconcile(ref, locale) : undefined;
   const base = app ? getEdition(app.editionSlug) : undefined;
   const edition = base ? localizeEdition(base, locale) : undefined;
@@ -132,6 +123,14 @@ export default async function SuccessPage({ searchParams }: { searchParams: Prom
                 ))}
               </dl>
             </div>
+            {paid && session && session === app.stripeCheckoutSessionId && (
+              <a
+                href={`/success/invoice?${new URLSearchParams({ ref: app.reference, session })}`}
+                className="text-[14px] font-semibold text-ink underline underline-offset-4 hover:text-gate-gold"
+              >
+                {t.invoice}
+              </a>
+            )}
           </>
         )}
         <Link href={MAIN_URL} className="inline-flex h-12 items-center rounded-full border border-ink/15 bg-white px-6 text-[14px] font-semibold text-ink hover:border-gate-gold">

@@ -1,8 +1,8 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { db } from "@/lib/db";
-import { applications, payments, participants, enrollments } from "@/lib/db/schema";
-import { sendApplicationConfirmation } from "@/lib/applications/email";
+import { payments, participants, enrollments } from "@/lib/db/schema";
+import { settleApplication } from "@/lib/applications/payment";
 import { settleCheckout } from "@/lib/reps/payments";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
@@ -44,19 +44,8 @@ export async function POST(req: NextRequest) {
   if (event.type === "checkout.session.completed" && event.data.object.metadata?.kind === "application") {
     const session = event.data.object as Stripe.Checkout.Session;
     const applicationId = Number(session.metadata?.applicationId);
-    if (Number.isFinite(applicationId) && session.payment_status === "paid") {
-      const [app] = await db
-        .update(applications)
-        .set({
-          status: "paid",
-          paidAt: new Date(),
-          stripePaymentIntentId: (session.payment_intent as string | null) ?? null,
-          updatedAt: new Date(),
-        })
-        .where(eq(applications.id, applicationId))
-        .returning();
-      const locale = session.metadata?.locale === "ru" ? "ru" : "en";
-      if (app) await sendApplicationConfirmation(app, locale).catch((err) => console.error("Application email failed:", err));
+    if (Number.isFinite(applicationId)) {
+      await settleApplication(applicationId, session, session.metadata?.locale === "ru" ? "ru" : "en");
     }
     return NextResponse.json({ received: true });
   }

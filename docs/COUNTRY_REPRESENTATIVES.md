@@ -41,7 +41,7 @@ Invoices are issued by EdSquare Limited (`lib/reps/invoice.ts`, `components/invo
 - Representatives fill in their name and address once, before the first payment. Later changes apply to new invoices only.
 - Invoices show our prices only. A representative's own markup isn't known to the system. A family never sees an invoice or amount paid by the representative.
 - Transfers are offered until the edition's `paymentDueDate`, and only if `EDSQUARE_BANK_DETAILS` is set, as `Label: value | Label: value`. Keep the account out of the repository.
-- People who apply on the website without a representative don't get this invoice.
+- People who apply and pay on the website without a representative get the same invoice, attached to their confirmation email and on the success page. For anyone who paid earlier it is issued when an admin opens it in **Admin → Applications**.
 
 ## Results
 
@@ -54,7 +54,7 @@ Only totals per topic are stored. Never put questions or answer keys in the shee
 
 ## Deployment
 
-1. Apply `drizzle/0021_country_representatives.sql`, then `drizzle/0022_program_results.sql`, then `drizzle/0023_rep_invoices.sql`, **by hand, before** deploying: existing queries read the new columns. They only add; do not use `db:migrate` (production does not track every migration).
+1. Apply `drizzle/0021_country_representatives.sql`, then `drizzle/0022_program_results.sql`, `drizzle/0023_rep_invoices.sql` and `drizzle/0024_application_invoices.sql`, **by hand, before** deploying: existing queries read the new columns. They only add; do not use `db:migrate` (production does not track every migration).
 2. The informatics judge branch also has a migration `0021`. Renumber whichever is merged second.
 3. Set `EDSQUARE_BANK_DETAILS` to offer bank transfers.
 4. Stripe already needs `checkout.session.completed`. Add `checkout.session.async_payment_succeeded` if delayed payment methods are enabled.

@@ -169,6 +169,13 @@
       "when": 1797517662788,
       "tag": "0023_rep_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797518763191,
+      "tag": "0024_application_invoices",
+      "breakpoints": true
     }
   ]
 }

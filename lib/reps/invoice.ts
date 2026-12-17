@@ -1,4 +1,5 @@
 import { randomInt } from "crypto";
+import type { Application } from "@/lib/db/schema";
 import type { Edition } from "@/lib/editions";
 import type { Quote } from "./pricing";
 
@@ -41,13 +42,23 @@ export const invoiceDate = (d: Date) =>
 type Named = { id: number; firstName: string; lastName: string };
 type People = { students: (Named & { reference: string; parents: Named[] })[]; teachers: Named[] };
 
-const fullName = (p: Named) => `${p.firstName} ${p.lastName}`;
+const fullName = (p: Pick<Named, "firstName" | "lastName">) => `${p.firstName} ${p.lastName}`;
+
+export const studentItem = (s: Pick<Named, "firstName" | "lastName"> & { reference: string }, amountCents: number): InvoiceItem => ({
+  description: `Programme fee, student: ${fullName(s)}`,
+  detail: `Application No. ${s.reference}`,
+  amountCents,
+});
+
+/** For a family paying by itself, with or without a representative. */
+export const familyBillTo = (
+  s: Pick<Application, "firstName" | "lastName" | "guardianName" | "city" | "country" | "email">,
+): BillTo => ({ name: s.guardianName, lines: [`Parent or guardian of ${fullName(s)}`, `${s.city}, ${s.country}`, s.email] });
 
 export function invoiceItems(group: People, q: Quote): InvoiceItem[] {
   const paid = q.items.map(({ kind, id, amountCents }): InvoiceItem => {
     if (kind === "student") {
-      const s = group.students.find((x) => x.id === id)!;
-      return { description: `Programme fee, student: ${fullName(s)}`, detail: `Application No. ${s.reference}`, amountCents };
+      return studentItem(group.students.find((x) => x.id === id)!, amountCents);
     }
     if (kind === "parent") {
       const s = group.students.find((x) => x.parents.some((p) => p.id === id))!;

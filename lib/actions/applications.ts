@@ -113,7 +113,7 @@ export async function submitIndividualApplication(raw: unknown): Promise<SubmitR
     ],
     // `locale` lets the webhook send the confirmation email in the visitor's language.
     metadata: { kind: "application", applicationId: String(app.id), reference, locale },
-    success_url: `${base}${localizePath("/success", locale)}?ref=${reference}`,
+    success_url: `${base}${localizePath("/success", locale)}?ref=${reference}&session={CHECKOUT_SESSION_ID}`,
     cancel_url: `${base}${localizePath("/", locale)}?cancelled=${reference}`,
   });
 

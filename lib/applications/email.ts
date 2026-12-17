@@ -17,6 +17,7 @@ const T = {
     title: "Application received",
     thanks: (name: string) => `Thank you, ${name}.`,
     paid: "Your payment was successful and your place is reserved.",
+    invoice: "Your invoice is attached.",
     received: "Your application has been received.",
     contact: (channel: string) => `Our team will contact you via <strong>${channel}</strong> with the next steps.`,
     application: "Application",
@@ -32,6 +33,7 @@ const T = {
     title: "Заявка принята",
     thanks: (name: string) => `Спасибо, ${name}!`,
     paid: "Оплата прошла успешно, место за вами.",
+    invoice: "Счёт приложен к письму.",
     received: "Мы получили вашу заявку.",
     contact: (channel: string) => `Наша команда свяжется с вами через <strong>${channel}</strong> и расскажет о следующих шагах.`,
     application: "Заявка",
@@ -48,7 +50,7 @@ const T = {
  * "Application received" email. Sent once per application — the
  * confirmationEmailSentAt stamp guards against Stripe webhook retries.
  */
-export async function sendApplicationConfirmation(app: Application, locale: Locale = "en") {
+export async function sendApplicationConfirmation(app: Application, locale: Locale = "en", invoice?: { filename: string; content: string }) {
   if (app.confirmationEmailSentAt) return;
   const t = T[locale];
   const base = getEdition(app.editionSlug);
@@ -68,12 +70,13 @@ export async function sendApplicationConfirmation(app: Application, locale: Loca
   const { error } = await resend.emails.send({
     from: DEFAULT_FROM,
     to: app.email,
+    ...(invoice ? { attachments: [invoice] } : {}),
     subject: t.subject(app.reference),
     html: `<div lang="${locale}" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,sans-serif;max-width:560px;margin:0 auto;padding:40px 32px;background:#FAF7F0;border-radius:24px">
       <p style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.28em;color:#C9993A;margin:0 0 24px">G.A.T.E.</p>
       <h1 style="font-size:28px;font-weight:500;color:#0B1F3A;margin:0 0 10px;font-family:Georgia,serif">${t.title}</h1>
       <p style="font-size:14px;color:#3A4A62;line-height:1.7;margin:0 0 26px">
-        ${t.thanks(esc(app.firstName))} ${paid ? t.paid : t.received}
+        ${t.thanks(esc(app.firstName))} ${paid ? t.paid : t.received}${invoice ? ` ${t.invoice}` : ""}
         ${t.contact(esc(channel))}
       </p>
       <table style="width:100%;border-collapse:collapse;background:#FFFFFF;border-radius:18px;overflow:hidden">

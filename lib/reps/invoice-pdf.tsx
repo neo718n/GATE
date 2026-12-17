@@ -9,11 +9,16 @@ import { invoiceDate } from "./invoice";
 const logo = () =>
   `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public/partners/edsquare-transparent.png")).toString("base64")}`;
 
+export type InvoicedPayment = Pick<
+  RepPayment,
+  "id" | "status" | "method" | "invoice" | "invoiceNumber" | "paidAt" | "createdAt" | "stripePaymentIntentId" | "bankReference"
+>;
+
 /** True when this payment has an invoice to show: paid, or waiting for a bank transfer. */
 export const hasInvoice = (p: Pick<RepPayment, "status" | "method" | "invoiceNumber">) =>
   !!p.invoiceNumber && (p.status === "paid" || (p.status === "pending" && p.method === "bank"));
 
-export async function renderInvoice(p: RepPayment): Promise<Buffer> {
+export async function renderInvoice(p: InvoicedPayment): Promise<Buffer> {
   const { invoice, invoiceNumber, paidAt } = p;
   if (!invoice || !invoiceNumber || !hasInvoice(p)) throw new Error(`Payment ${p.id} has no invoice`);
   return renderToBuffer(
@@ -36,7 +41,7 @@ export async function renderInvoice(p: RepPayment): Promise<Buffer> {
   );
 }
 
-export async function invoiceResponse(p: RepPayment | undefined): Promise<Response> {
+export async function invoiceResponse(p: InvoicedPayment | undefined): Promise<Response> {
   if (!p || !hasInvoice(p)) return new Response("Not found", { status: 404 });
   return new Response(new Uint8Array(await renderInvoice(p)), {
     headers: {

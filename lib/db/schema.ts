@@ -1537,6 +1537,9 @@ export const applications = pgTable(
     // that covered them. Individual applications leave both empty.
     payToken: text("pay_token").unique(),
     repPaymentId: text("rep_payment_id").references(() => repPayments.id, { onDelete: "set null" }),
+    // EdSquare invoice of an individual application, issued once it is paid.
+    invoiceNumber: text("invoice_number").unique(),
+    invoice: jsonb("invoice").$type<InvoiceContent>(),
     confirmationEmailSentAt: timestamp("confirmation_email_sent_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

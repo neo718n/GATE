@@ -107,6 +107,11 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                     {r.status === "pending_payment" ? "Awaiting payment" : r.status === "submitted" ? "Registered" : r.status}
                     {r.status === "paid" && r.amountCents ? ` · $${r.amountCents / 100}` : ""}
                   </span>
+                  {r.source === "individual" && r.status === "paid" && (
+                    <a href={`/admin/applications/${r.id}/invoice`} className="mt-2 block text-xs font-semibold underline underline-offset-4">
+                      Invoice (PDF)
+                    </a>
+                  )}
                 </td>
               </tr>
             ))}
