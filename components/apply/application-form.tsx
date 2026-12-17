@@ -105,7 +105,8 @@ const T = {
     handle: (label: string, instagram: boolean) => `${label} ${instagram ? "username" : "number or username"}`,
     guardian: "Parent or guardian",
     fullName: "Full name",
-    phone: "Phone (with country code)",
+    phone: "Phone",
+    phoneHint: "With country code",
     s3Title: "Check and confirm",
     s3Lead: "Please review everything carefully — certificates and visa documents use these details.",
     confirmAccuracy: "All details are correct and the name matches the participant's passport.",
@@ -166,7 +167,8 @@ const T = {
     handle: (label: string, instagram: boolean) => (instagram ? `Имя пользователя в ${label}` : `${label}: номер или имя пользователя`),
     guardian: "Родитель или законный представитель",
     fullName: "Имя и фамилия",
-    phone: "Телефон (с кодом страны)",
+    phone: "Телефон",
+    phoneHint: "С кодом страны",
     s3Title: "Проверьте и подтвердите",
     s3Lead: "Внимательно проверьте данные — по ним оформляются сертификаты и документы для визы.",
     confirmAccuracy: "Все данные верны, а имя совпадает с загранпаспортом участника.",
@@ -454,7 +456,7 @@ export function ApplicationForm({
                 <Field label={t.preferred} error={errors.contactMethod}>
                   <ChipGroup
                     layoutGroup="contact"
-                    columns="grid-cols-2 sm:grid-cols-5"
+                    columns="flex flex-wrap *:min-w-26 *:flex-1"
                     value={values.contactMethod}
                     onChange={(v) => set("contactMethod", v)}
                     options={CONTACT_METHODS.map((c) => ({ value: c.value, label: methodLabel(c, locale) }))}
@@ -471,7 +473,7 @@ export function ApplicationForm({
                     <Field label={t.fullName} error={errors.guardianName} htmlFor="guardianName">
                       <LatinInput id="guardianName" value={values.guardianName} onChange={(v) => set("guardianName", v)} invalid={!!errors.guardianName} placeholder="e.g. Anna Schneider" />
                     </Field>
-                    <Field label={t.phone} error={errors.guardianPhone} htmlFor="guardianPhone">
+                    <Field label={t.phone} hint={t.phoneHint} error={errors.guardianPhone} htmlFor="guardianPhone">
                       <input
                         id="guardianPhone"
                         inputMode="tel"
