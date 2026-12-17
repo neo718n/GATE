@@ -4,6 +4,8 @@ import type { Locale } from "@/lib/i18n/config";
 const LATIN_NAME = /^[A-Za-z][A-Za-z\s'.-]*$/;
 const LATIN_TEXT = /^[A-Za-z0-9][A-Za-z0-9\s'.,&()/-]*$/;
 
+const PLAIN_TEXT = /^[\x20-\x7E]+$/;
+
 const MESSAGES = {
   en: {
     name: "Required, in Latin letters as in the passport",
@@ -96,6 +98,18 @@ export function teacherSchema(locale: Locale = "en") {
   });
 }
 
+/** Who invoices are made out to. */
+export function billingSchema(locale: Locale = "en") {
+  const m = MESSAGES[locale];
+  const line = (min: number, max: number) => z.string().trim().min(min, m.text).max(max, m.text).regex(PLAIN_TEXT, m.text);
+  return z.object({
+    billingName: line(2, 120),
+    billingAddress: line(8, 200),
+    billingRegNo: line(2, 60).or(z.literal("")),
+  });
+}
+
+export type BillingInput = z.infer<ReturnType<typeof billingSchema>>;
 export type RegistrationInput = z.infer<ReturnType<typeof registrationSchema>>;
 export type ParentInput = z.infer<ReturnType<typeof parentSchema>>;
 export type TeacherInput = z.infer<ReturnType<typeof teacherSchema>>;

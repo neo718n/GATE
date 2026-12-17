@@ -212,8 +212,8 @@ export async function repRemoveStudent(id: number): Promise<{ ok: boolean }> {
   });
   if (!student) return { ok: false };
   // Close any open checkout first, so a removed student can't be paid for.
-  const released = await releasePayments({ students: [id], parents: student.parents.map((p) => p.id), teachers: [] });
-  if (!released) return { ok: false };
+  const blocked = await releasePayments({ students: [id], parents: student.parents.map((p) => p.id), teachers: [] });
+  if (blocked) return { ok: false };
 
   const paidParent = await db.query.accompanyingParents.findFirst({
     where: and(eq(accompanyingParents.applicationId, id), isNotNull(accompanyingParents.paidAt)),

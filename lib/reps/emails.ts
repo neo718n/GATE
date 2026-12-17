@@ -1,8 +1,10 @@
 import "server-only";
-import type { Representative } from "@/lib/db/schema";
+import type { RepPayment, Representative } from "@/lib/db/schema";
 import { DEFAULT_FROM, resend } from "@/lib/email";
 import { MAIN_URL, PARTNERS_URL } from "@/lib/portal-urls";
 import { CONTACT } from "@/lib/site";
+import { renderInvoice } from "./invoice-pdf";
+import { money } from "./pricing";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -62,4 +64,23 @@ export async function sendReviewResult(rep: Representative, accepted: boolean) {
       `Thank you for your interest. We can't approve your representative request at this time. If you have questions, write to ${CONTACT.email.display}.<br><br>Спасибо за интерес к G.A.T.E. Сейчас мы не можем подтвердить вашу заявку. Если есть вопросы, напишите на ${CONTACT.email.display}.`,
     ),
   );
+}
+
+/** The EdSquare invoice as a PDF: to be paid by bank transfer, or already paid. */
+export async function sendInvoice(payment: RepPayment, to: string) {
+  const paid = payment.status === "paid";
+  const amount = money(payment.amountCents);
+  const due = payment.invoice?.bank?.dueOn;
+  const body = paid
+    ? `We have received your payment of <strong>${amount}</strong>. The invoice is attached.<br><br>Мы получили вашу оплату: <strong>${amount}</strong>. Счёт приложен к письму.`
+    : `The invoice for <strong>${amount}</strong> is attached, with the bank details for your transfer. Please quote the invoice number, and make sure the money arrives by ${due}.<br><br>К письму приложен счёт на <strong>${amount}</strong> с реквизитами для банковского перевода. Укажите в переводе номер счёта. Деньги должны поступить до ${due}.`;
+  const { error } = await resend.emails.send({
+    from: DEFAULT_FROM,
+    to,
+    replyTo: CONTACT.email.display,
+    subject: `${paid ? "Payment received" : "Invoice for bank transfer"}, ${payment.invoiceNumber}`,
+    html: layout(paid ? "Payment received" : "Your invoice", body),
+    attachments: [{ filename: `${payment.invoiceNumber}.pdf`, content: (await renderInvoice(payment)).toString("base64") }],
+  });
+  if (error) throw new Error(error.message);
 }

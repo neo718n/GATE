@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { adminAddRepresentative, adminReviewRepresentative, adminSetRepresentativeActive } from "@/lib/actions/rep-admin";
+import { adminAddRepresentative, adminConfirmTransfer, adminReviewRepresentative, adminSetRepresentativeActive } from "@/lib/actions/rep-admin";
 
 const field =
   "h-11 min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-gate-gold";
@@ -90,5 +90,30 @@ export function ReviewButtons({ id, name, rejected }: { id: number; name: string
         </button>
       )}
     </div>
+  );
+}
+
+export function ConfirmTransferForm({ id, amount, today }: { id: string; amount: string; today: string }) {
+  const [pending, start] = useTransition();
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        if (!window.confirm(`Has ${amount} arrived in full in the EdSquare account? The people on this invoice will be marked as paid.`)) return;
+        start(async () => {
+          const res = await adminConfirmTransfer(id, fd);
+          if (!res.ok) return void toast.error(res.error);
+          toast.success("Transfer confirmed. The paid invoice goes to the representative by email.");
+        });
+      }}
+      className="flex flex-wrap gap-2"
+    >
+      <input name="date" type="date" aria-label="Date the money arrived" defaultValue={today} max={today} required className={field} />
+      <input name="reference" aria-label="Bank reference" placeholder="Bank reference" required maxLength={60} className={field} />
+      <button type="submit" disabled={pending} className="h-11 rounded-xl bg-gate-gold px-4 text-xs font-semibold text-gate-800 hover:opacity-90 disabled:opacity-60">
+        Money received
+      </button>
+    </form>
   );
 }

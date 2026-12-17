@@ -20,7 +20,7 @@ const T = {
     confirm: "Remove this student from your list?",
     removed: "Student removed",
     remove: "Remove student",
-    removeFailed: "Couldn't remove: a payment for this student may already be completed.",
+    removeFailed: "Couldn't remove: a payment for this student may already be completed or on an open invoice.",
   },
   ru: {
     save: "Сохранить изменения",
@@ -30,7 +30,7 @@ const T = {
     confirm: "Удалить этого ученика из списка?",
     removed: "Ученик удалён",
     remove: "Удалить ученика",
-    removeFailed: "Не удалось удалить: возможно, оплата за ученика уже прошла.",
+    removeFailed: "Не удалось удалить: возможно, оплата за ученика уже прошла или выставлен счёт.",
   },
 };
 

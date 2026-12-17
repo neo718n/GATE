@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { applications, repPayments, representatives, type Representative } from "@/lib/db/schema";
@@ -32,7 +32,7 @@ function Requests({ title, reps, rejected }: { title: string; reps: Representati
 
 export default async function RepresentativesPage() {
   await requireRole(["super_admin", "admin"]);
-  const [all, counts, sums] = await Promise.all([
+  const [all, counts, sums, transfers] = await Promise.all([
     db.query.representatives.findMany({ orderBy: desc(representatives.createdAt) }),
     db
       .select({ repId: applications.representativeId, n: sql<number>`count(*)::int` })
@@ -48,8 +48,14 @@ export default async function RepresentativesPage() {
       .from(repPayments)
       .where(eq(repPayments.status, "paid"))
       .groupBy(repPayments.representativeId),
+    db
+      .select({ repId: repPayments.representativeId, cents: sql<number>`sum(${repPayments.amountCents})::int` })
+      .from(repPayments)
+      .where(and(eq(repPayments.status, "pending"), eq(repPayments.method, "bank")))
+      .groupBy(repPayments.representativeId),
   ]);
   const countOf = (id: number) => counts.find((c) => c.repId === id)?.n ?? 0;
+  const awaiting = (id: number) => transfers.find((c) => c.repId === id)?.cents;
   const sumOf = (id: number) => sums.find((c) => c.repId === id);
   const pending = all.filter((r) => r.status === "pending");
   const rejected = all.filter((r) => r.status === "rejected");
@@ -98,6 +104,7 @@ export default async function RepresentativesPage() {
                 <td className="px-5 py-4 font-semibold text-foreground">{countOf(r.id)}</td>
                 <td className="px-5 py-4 text-foreground">
                   {money(sumOf(r.id)?.cents ?? 0)}
+                  {awaiting(r.id) && <div className="text-xs font-semibold text-foreground/60">Transfer awaited: {money(awaiting(r.id)!)}</div>}
                   {sumOf(r.id)?.review && <div className="text-xs font-semibold text-destructive">Refund needed</div>}
                 </td>
                 <td className="px-5 py-4 text-foreground/60">{r.lastLoginAt ? r.lastLoginAt.toLocaleDateString("en-GB") : "Never"}</td>

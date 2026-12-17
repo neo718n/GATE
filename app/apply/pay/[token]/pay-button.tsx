@@ -10,6 +10,7 @@ const T = {
     pay: (a: string) => `Pay ${a}`,
     nothing_to_pay: "This has already been paid. Refresh the page to see the confirmation.",
     processing: "Your payment is still being processed. Please check again in a few minutes.",
+    invoiced: "Your representative is already paying for this place by bank transfer. Please contact them before paying.",
     closed: "This payment link is no longer active. Please contact your representative.",
     failed: "We couldn't open the payment page. Please try again.",
   },
@@ -17,6 +18,7 @@ const T = {
     pay: (a: string) => `Оплатить ${a}`,
     nothing_to_pay: "Это уже оплачено. Обновите страницу, чтобы увидеть подтверждение.",
     processing: "Ваш платёж ещё обрабатывается. Проверьте через несколько минут.",
+    invoiced: "Ваш представитель уже оплачивает это место банковским переводом. Свяжитесь с ним, прежде чем платить.",
     closed: "Эта ссылка на оплату больше не действует. Свяжитесь с вашим представителем.",
     failed: "Не удалось открыть страницу оплаты. Попробуйте ещё раз.",
   },
@@ -35,7 +37,7 @@ export function PayButton({ token, amount }: { token: string; amount: string }) 
           setError(null);
           start(async () => {
             const res = await familyPay(token);
-            if (!res.ok) return setError(t[res.reason]);
+            if (!res.ok) return setError(t[res.reason === "billing" ? "failed" : res.reason]);
             window.location.href = res.url;
           });
         }}

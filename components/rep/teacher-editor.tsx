@@ -17,7 +17,7 @@ const T = {
     remove: "Remove teacher",
     confirm: "Remove this teacher from your list?",
     removed: "Teacher removed",
-    failed: "Couldn't remove: the payment may already be completed.",
+    failed: "Couldn't remove: the payment may already be completed or on an open invoice.",
   },
   ru: {
     add: "Добавить учителя",
@@ -26,7 +26,7 @@ const T = {
     remove: "Удалить учителя",
     confirm: "Удалить этого учителя из списка?",
     removed: "Учитель удалён",
-    failed: "Не удалось удалить: возможно, оплата уже прошла.",
+    failed: "Не удалось удалить: возможно, оплата уже прошла или выставлен счёт.",
   },
 };
 

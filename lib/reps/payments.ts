@@ -9,6 +9,7 @@ import {
   repPaymentItems,
   repPayments,
   repTeachers,
+  representatives,
   type RepPayment,
 } from "@/lib/db/schema";
 import { sendApplicationConfirmation } from "@/lib/applications/email";
@@ -16,7 +17,9 @@ import { getEdition, isPast } from "@/lib/editions";
 import { localizeEdition } from "@/lib/editions-ru";
 import type { Locale } from "@/lib/i18n/config";
 import { stripe } from "@/lib/stripe";
-import { quote, type PersonKind, type Selection } from "./pricing";
+import { sendInvoice } from "./emails";
+import { bankTransfer, invoiceItems, invoiceNumber, invoiceProgramme, type BankDetails, type BillTo } from "./invoice";
+import { quote, type PersonKind, type Quote, type Selection } from "./pricing";
 
 // Payments for people registered by a representative.
 //
@@ -80,14 +83,19 @@ async function pendingPaymentsFor(sel: Selection): Promise<RepPayment[]> {
   });
 }
 
+/** Why a new payment can't start: the bank is still processing one, or an unpaid invoice is open. */
+export type Blocked = "processing" | "invoiced";
+
 /**
  * Closes open checkouts that include any of these people, recording those that
- * turn out to be paid. Returns false when a payment is still being processed
- * by the bank, in which case nothing new should be started.
+ * turn out to be paid. Returns why nothing new should be started, or null. An
+ * invoice awaiting a bank transfer is never closed here: the money may be on
+ * its way, so only the representative can cancel it.
  */
-export async function releasePayments(sel: Selection, exceptId?: string): Promise<boolean> {
-  for (const payment of await pendingPaymentsFor(sel)) {
-    if (payment.id === exceptId) continue;
+export async function releasePayments(sel: Selection, exceptId?: string): Promise<Blocked | null> {
+  const pending = (await pendingPaymentsFor(sel)).filter((p) => p.id !== exceptId);
+  if (pending.some((p) => p.method === "bank")) return "invoiced";
+  for (const payment of pending) {
     if (payment.stripeCheckoutSessionId) {
       let session = await stripe.checkout.sessions.retrieve(payment.stripeCheckoutSessionId);
       if (session.status === "open") {
@@ -99,63 +107,76 @@ export async function releasePayments(sel: Selection, exceptId?: string): Promis
         }
       }
       if (session.payment_status === "paid") {
-        await settleRepPayment(session);
+        await settleCheckout(session);
         continue;
       }
-      if (session.status !== "expired") return false;
+      if (session.status !== "expired") return "processing";
     }
-    await db
-      .update(repPayments)
-      .set({ status: "expired" })
-      .where(and(eq(repPayments.id, payment.id), eq(repPayments.status, "pending")));
+    await expire(payment.id);
   }
-  return true;
+  return null;
 }
 
-/* ───────────────────────── Starting a checkout ───────────────────────── */
+const expire = (id: string) =>
+  db
+    .update(repPayments)
+    .set({ status: "expired" })
+    .where(and(eq(repPayments.id, id), eq(repPayments.status, "pending")));
 
-export type CheckoutResult =
-  | { ok: true; url: string }
-  | { ok: false; reason: "nothing_to_pay" | "processing" | "closed" | "failed" };
+/* ───────────────────────── Starting a payment ───────────────────────── */
 
-const LINE_LABELS: Record<Locale, Record<PersonKind, string>> = {
-  en: { student: "Student", parent: "Accompanying parent", teacher: "Teacher" },
-  ru: { student: "Ученик", parent: "Сопровождающий родитель", teacher: "Учитель" },
-};
+export type PaymentFailure = { ok: false; reason: "nothing_to_pay" | "closed" | "failed" | "billing" | Blocked };
+export type CheckoutResult = { ok: true; url: string } | PaymentFailure;
 
-export async function startRepCheckout(input: {
+type PaymentInput = {
   representativeId: number;
   editionSlug: string;
   selection: Selection;
   payer: RepPayment["payer"];
-  email?: string;
-  locale: Locale;
-  successUrl: string;
-  cancelUrl: string;
-}): Promise<CheckoutResult> {
-  const base = getEdition(input.editionSlug);
-  if (!base || isPast(base)) return { ok: false, reason: "closed" };
-  const edition = localizeEdition(base, input.locale);
+  billTo: BillTo;
+};
+
+/**
+ * Records a pending payment with its price and invoice, after closing any
+ * other open checkout for the same people.
+ */
+async function openPayment(input: PaymentInput, bank?: BankDetails): Promise<{ ok: true; payment: RepPayment; quote: Quote } | PaymentFailure> {
+  const edition = getEdition(input.editionSlug);
+  if (!edition || isPast(edition)) return { ok: false, reason: "closed" };
 
   // Keep only this representative's people, so nobody can close a checkout that isn't theirs.
   const own = payables(await loadGroup(input.representativeId, input.editionSlug));
   const mine = (kind: keyof Selection) => input.selection[kind].filter((id) => own[kind].some((p) => p.id === id));
   const selection: Selection = { students: mine("students"), parents: mine("parents"), teachers: mine("teachers") };
-  if (!(await releasePayments(selection))) return { ok: false, reason: "processing" };
+  const blocked = await releasePayments(selection);
+  if (blocked) return { ok: false, reason: blocked };
 
   // Prices come from the database as it is now, never from the browser.
-  const q = quote(payables(await loadGroup(input.representativeId, input.editionSlug)), selection);
+  const group = await loadGroup(input.representativeId, input.editionSlug);
+  const q = quote(payables(group), selection);
   if (!q.items.length) return { ok: false, reason: "nothing_to_pay" };
 
   const id = randomUUID();
-  await db.batch([
-    db.insert(repPayments).values({
-      id,
-      representativeId: input.representativeId,
-      editionSlug: input.editionSlug,
-      payer: input.payer,
-      amountCents: q.totalCents,
-    }),
+  const [[payment]] = await db.batch([
+    db
+      .insert(repPayments)
+      .values({
+        id,
+        representativeId: input.representativeId,
+        editionSlug: input.editionSlug,
+        payer: input.payer,
+        method: bank ? "bank" : "card",
+        amountCents: q.totalCents,
+        invoiceNumber: await freeInvoiceNumber(),
+        invoice: {
+          billTo: input.billTo,
+          programme: invoiceProgramme(edition),
+          items: invoiceItems(group, q),
+          bank,
+          freeTeachers: q.freeTeachers,
+        },
+      })
+      .returning(),
     db.insert(repPaymentItems).values(
       q.items.map((i) => ({
         paymentId: id,
@@ -167,18 +188,41 @@ export async function startRepCheckout(input: {
       })),
     ),
   ]);
-  const giveUp = async (reason: "processing" | "failed") => {
-    await db
-      .update(repPayments)
-      .set({ status: "expired" })
-      .where(and(eq(repPayments.id, id), eq(repPayments.status, "pending")));
-    return { ok: false as const, reason };
-  };
 
   // Someone else may have started paying between the first check and now.
-  if (!(await releasePayments(selection, id))) return giveUp("processing");
+  const late = await releasePayments(selection, id);
   const after = quote(payables(await loadGroup(input.representativeId, input.editionSlug)), selection);
-  if (after.totalCents !== q.totalCents || after.items.length !== q.items.length) return giveUp("failed");
+  if (late || after.totalCents !== q.totalCents || after.items.length !== q.items.length) {
+    await expire(id);
+    return { ok: false, reason: late ?? "failed" };
+  }
+  return { ok: true, payment, quote: q };
+}
+
+async function freeInvoiceNumber(): Promise<string> {
+  for (;;) {
+    const number = invoiceNumber();
+    if (!(await db.query.repPayments.findFirst({ where: eq(repPayments.invoiceNumber, number), columns: { id: true } }))) return number;
+  }
+}
+
+const LINE_LABELS: Record<Locale, Record<PersonKind, string>> = {
+  en: { student: "Student", parent: "Accompanying parent", teacher: "Teacher" },
+  ru: { student: "Ученик", parent: "Сопровождающий родитель", teacher: "Учитель" },
+};
+
+/** Card payment, by the representative or by a family. */
+export async function startRepCheckout(
+  input: PaymentInput & { email?: string; locale: Locale; successUrl: string; cancelUrl: string },
+): Promise<CheckoutResult> {
+  const opened = await openPayment(input);
+  if (!opened.ok) return opened;
+  const { quote: q, payment: { id } } = opened;
+  const edition = localizeEdition(getEdition(input.editionSlug)!, input.locale);
+  const giveUp = async () => {
+    await expire(id);
+    return { ok: false as const, reason: "failed" as const };
+  };
 
   const kinds = (["student", "parent", "teacher"] as const)
     .map((kind) => ({ kind, items: q.items.filter((i) => i.kind === kind) }))
@@ -209,7 +253,7 @@ export async function startRepCheckout(input: {
     });
   } catch (e) {
     console.error("Representative checkout failed:", e);
-    return giveUp("failed");
+    return giveUp();
   }
 
   const [attached] = await db
@@ -220,32 +264,104 @@ export async function startRepCheckout(input: {
   if (!attached || !session.url) {
     // A newer checkout replaced this one before it was ready.
     await stripe.checkout.sessions.expire(session.id).catch(() => {});
-    return giveUp("failed");
+    return giveUp();
   }
   return { ok: true, url: session.url };
 }
 
+/** Issues an invoice to be paid by bank transfer, and emails it to the representative. */
+export async function startBankTransfer(input: PaymentInput): Promise<{ ok: true; emailed: boolean } | PaymentFailure> {
+  const edition = getEdition(input.editionSlug);
+  const bank = edition && bankTransfer(edition);
+  if (!bank) return { ok: false, reason: "closed" };
+  const opened = await openPayment(input, bank);
+  if (!opened.ok) return opened;
+  return { ok: true, emailed: await emailInvoice(opened.payment) };
+}
+
+/** Cancels an unpaid bank invoice, so its people can be paid for another way. */
+export async function cancelBankTransfer(id: string, representativeId: number): Promise<boolean> {
+  const rows = await db
+    .update(repPayments)
+    .set({ status: "expired" })
+    .where(
+      and(
+        eq(repPayments.id, id),
+        eq(repPayments.representativeId, representativeId),
+        eq(repPayments.method, "bank"),
+        eq(repPayments.status, "pending"),
+      ),
+    )
+    .returning({ id: repPayments.id });
+  return rows.length > 0;
+}
+
+/** Sends the invoice to whoever pays. Never throws: it can always be downloaded. */
+async function emailInvoice(payment: RepPayment): Promise<boolean> {
+  try {
+    await sendInvoice(payment, payment.payer === "family" ? await familyEmail(payment.id) : await repEmail(payment.representativeId));
+    return true;
+  } catch (e) {
+    console.error(`Invoice email for payment ${payment.id} failed:`, e);
+    return false;
+  }
+}
+
+const repEmail = async (id: number) =>
+  (await db.query.representatives.findFirst({ where: eq(representatives.id, id), columns: { email: true } }))!.email;
+
+/** A family pays for one student and the parents travelling with them. */
+async function familyEmail(paymentId: string): Promise<string> {
+  const [item] = await db.query.repPaymentItems.findMany({
+    where: eq(repPaymentItems.paymentId, paymentId),
+    with: { application: { columns: { email: true } }, parent: { with: { application: { columns: { email: true } } } } },
+    limit: 1,
+  });
+  return (item.application ?? item.parent!.application).email;
+}
+
 /* ───────────────────────── Recording a payment ───────────────────────── */
 
-/**
- * Marks everyone covered by a paid checkout as paid. Safe to run repeatedly:
- * the Stripe webhook and the return page may both call it.
- */
-export async function settleRepPayment(session: Stripe.Checkout.Session): Promise<void> {
+/** Records a paid Stripe checkout. The webhook and the return page may both call it. */
+export async function settleCheckout(session: Stripe.Checkout.Session): Promise<void> {
   const id = session.metadata?.paymentId;
   if (!id || session.payment_status !== "paid") return;
+  await settlePayment(
+    id,
+    { paidAt: new Date(), stripePaymentIntentId: (session.payment_intent as string | null) ?? null },
+    session.metadata?.locale === "ru" ? "ru" : "en",
+  );
+}
+
+/** Records that a bank transfer arrived, also for an invoice cancelled in the meantime. */
+export async function settleBankTransfer(id: string, proof: { paidAt: Date; bankReference: string; confirmedBy: string }): Promise<boolean> {
+  const payment = await db.query.repPayments.findFirst({
+    where: and(eq(repPayments.id, id), eq(repPayments.method, "bank"), ne(repPayments.status, "paid")),
+  });
+  if (!payment) return false;
+  await settlePayment(id, proof);
+  return true;
+}
+
+/** Marks everyone covered by a payment as paid. Safe to run repeatedly. */
+async function settlePayment(
+  id: string,
+  proof: { paidAt: Date } & Partial<Pick<RepPayment, "stripePaymentIntentId" | "bankReference" | "confirmedBy">>,
+  locale: Locale = "en",
+): Promise<void> {
   const payment = await db.query.repPayments.findFirst({ where: eq(repPayments.id, id), with: { items: true } });
   if (!payment) throw new Error(`Representative payment ${id} not found`);
 
   if (payment.status !== "paid") {
+    const { paidAt } = proof;
     const now = new Date();
-    const covered = { amountCents: 0, repPaymentId: id, paidAt: now };
+    const covered = { repPaymentId: id, paidAt };
     // One transaction: people already paid by another payment are left alone.
     await db.batch([
       db
         .update(repPayments)
-        .set({ status: "paid", paidAt: now, stripePaymentIntentId: (session.payment_intent as string | null) ?? null })
-        .where(eq(repPayments.id, id)),
+        .set({ status: "paid", ...proof })
+        .where(and(eq(repPayments.id, id), ne(repPayments.status, "paid"))),
       ...payment.items.map((i) => {
         const paid = { ...covered, amountCents: i.amountCents };
         if (i.applicationId) {
@@ -280,27 +396,35 @@ export async function settleRepPayment(session: Stripe.Checkout.Session): Promis
     await db.update(repPayments).set({ needsReview: true }).where(eq(repPayments.id, id));
   }
 
-  // Sent once per payment, even if an "application received" email went out earlier.
-  if (payment.payer === "family" && payment.status !== "paid") {
-    const locale: Locale = session.metadata?.locale === "ru" ? "ru" : "en";
+  // Whoever stamps the payment first sends the emails, so they go out once.
+  const [toNotify] = await db
+    .update(repPayments)
+    .set({ receiptSentAt: new Date() })
+    .where(and(eq(repPayments.id, id), isNull(repPayments.receiptSentAt)))
+    .returning();
+  if (!toNotify) return;
+  if (payment.payer === "family") {
     for (const s of students) {
-      // The receipt shows the whole payment: the student and any parents on the link.
-      await sendApplicationConfirmation({ ...s, amountCents: payment.amountCents, confirmationEmailSentAt: null }, locale).catch((e) => console.error("Application email failed:", e));
+      // Shows the whole payment, and goes out even if an "application received" email did earlier.
+      await sendApplicationConfirmation({ ...s, amountCents: payment.amountCents, confirmationEmailSentAt: null }, locale).catch((e) =>
+        console.error("Application email failed:", e),
+      );
     }
   }
+  if (toNotify.invoiceNumber) await emailInvoice(toNotify);
 }
 
 /** For return pages: records the payment if the visitor arrives before the webhook. */
 export async function reconcilePending(where: SQL): Promise<void> {
   const pending = await db.query.repPayments.findMany({
-    where: and(where, eq(repPayments.status, "pending")),
+    where: and(where, eq(repPayments.status, "pending"), eq(repPayments.method, "card")),
     orderBy: desc(repPayments.createdAt),
     limit: 5,
   });
   for (const p of pending) {
     if (!p.stripeCheckoutSessionId) continue;
     try {
-      await settleRepPayment(await stripe.checkout.sessions.retrieve(p.stripeCheckoutSessionId));
+      await settleCheckout(await stripe.checkout.sessions.retrieve(p.stripeCheckoutSessionId));
     } catch (e) {
       console.error("Stripe reconcile failed:", e);
     }

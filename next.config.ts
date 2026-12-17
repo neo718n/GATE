@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   // always resolve that statically, so the asset directory is included
   // explicitly to make sure it actually ships in the deployed function.
   outputFileTracingIncludes: {
+    // EdSquare invoices are built on several pages, actions and the Stripe webhook.
+    "/**": ["./public/partners/edsquare-transparent.png"],
     "/api/admin/badges/export": ["./public/partners/**"],
     "/verify/[code]/performance/pdf": ["./public/partners/**"],
   },

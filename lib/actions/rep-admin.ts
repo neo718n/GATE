@@ -5,8 +5,9 @@ import { and, eq, inArray } from "drizzle-orm";
 import { writeAuditLog } from "@/lib/audit";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
-import { representatives } from "@/lib/db/schema";
+import { repPayments, representatives } from "@/lib/db/schema";
 import { sendReviewResult } from "@/lib/reps/emails";
+import { settleBankTransfer } from "@/lib/reps/payments";
 
 export async function adminAddRepresentative(formData: FormData) {
   const session = await requireRole(["super_admin", "admin"]);
@@ -71,4 +72,27 @@ export async function adminSetRepresentativeActive(id: number, active: boolean) 
   await requireRole(["super_admin", "admin"]);
   await db.update(representatives).set({ active, updatedAt: new Date() }).where(eq(representatives.id, id));
   revalidatePath("/admin/representatives");
+}
+
+/** Confirms that a bank transfer arrived in full. Marks the people on the invoice as paid and emails the paid invoice. */
+export async function adminConfirmTransfer(paymentId: string, formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await requireRole(["super_admin", "admin"]);
+  const bankReference = String(formData.get("reference") ?? "").trim();
+  const day = String(formData.get("date") ?? "");
+  const paidAt = new Date(`${day}T04:00:00Z`); // midday in Hong Kong
+  if (!/^[\x20-\x7E]{3,60}$/.test(bankReference)) return { ok: false, error: "Enter the bank's reference, in Latin characters." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(paidAt.getTime()) || paidAt.getTime() > Date.now() + 86_400_000) {
+    return { ok: false, error: "Enter the date the money arrived." };
+  }
+  if (!(await settleBankTransfer(String(paymentId), { paidAt, bankReference, confirmedBy: session.user.id }))) {
+    return { ok: false, error: "This transfer was already confirmed." };
+  }
+  const payment = await db.query.repPayments.findFirst({ where: eq(repPayments.id, paymentId) });
+  await writeAuditLog(session.user.id, "representative.transfer_confirmed", "rep_payment", paymentId, {
+    invoice: payment?.invoiceNumber,
+    amountCents: payment?.amountCents,
+    bankReference,
+  });
+  revalidatePath("/admin/representatives", "layout");
+  return { ok: true };
 }

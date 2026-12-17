@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { CheckCircle2, Link2Off } from "lucide-react";
 import { db } from "@/lib/db";
 import { accompanyingParents, applications, repPaymentItems, repPayments } from "@/lib/db/schema";
@@ -31,6 +31,7 @@ const T = {
     paid: "Paid",
     secure: "Secure card payment by Stripe.",
     number: "Application number",
+    invoice: "Download invoice (PDF)",
   },
   ru: {
     inactive: "Эта ссылка на оплату больше не действует",
@@ -47,6 +48,7 @@ const T = {
     paid: "Оплачено",
     secure: "Безопасная оплата картой через Stripe.",
     number: "Номер заявки",
+    invoice: "Скачать счёт (PDF)",
   },
 };
 
@@ -55,6 +57,29 @@ const load = (token: string) =>
     where: eq(applications.payToken, token),
     with: { representative: true, parents: { where: isNull(accompanyingParents.cancelledAt) } },
   });
+
+async function familyInvoices(studentId: number) {
+  const items = await db.query.repPaymentItems.findMany({
+    where: or(
+      eq(repPaymentItems.applicationId, studentId),
+      inArray(
+        repPaymentItems.parentId,
+        db.select({ id: accompanyingParents.id }).from(accompanyingParents).where(eq(accompanyingParents.applicationId, studentId)),
+      ),
+    ),
+    columns: { paymentId: true },
+  });
+  if (!items.length) return [];
+  return db.query.repPayments.findMany({
+    where: and(
+      inArray(repPayments.id, items.map((i) => i.paymentId)),
+      eq(repPayments.payer, "family"),
+      eq(repPayments.status, "paid"),
+      isNotNull(repPayments.invoiceNumber),
+    ),
+    columns: { id: true, invoiceNumber: true },
+  });
+}
 
 export default async function FamilyPaymentPage({
   params,
@@ -78,6 +103,9 @@ export default async function FamilyPaymentPage({
     );
     student = await load(token);
   }
+
+  // Only what the family paid itself. A payment by the representative stays between them and G.A.T.E.
+  const invoices = student ? await familyInvoices(student.id) : [];
 
   const base = student ? getEdition(student.editionSlug) : undefined;
   const lines = student
@@ -149,6 +177,12 @@ export default async function FamilyPaymentPage({
           </div>
         )}
       </div>
+
+      {invoices.map((i) => (
+        <a key={i.id} href={`/pay/${token}/invoice/${i.id}`} className="w-fit text-[14px] font-semibold text-ink underline underline-offset-4 hover:text-gate-gold">
+          {t.invoice} · {i.invoiceNumber}
+        </a>
+      ))}
 
       {due > 0 && (
         <div className="flex flex-col gap-3">

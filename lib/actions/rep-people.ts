@@ -56,7 +56,7 @@ export async function repSaveParent(studentId: number, parentId: number | null, 
 export async function repRemoveParent(id: number): Promise<{ ok: boolean }> {
   const rep = await requireRep();
   if (!(await ownParent(rep.id, id))) return { ok: false };
-  if (!(await releasePayments({ students: [], parents: [id], teachers: [] }))) return { ok: false };
+  if (await releasePayments({ students: [], parents: [id], teachers: [] })) return { ok: false };
   const [removed] = await db
     .update(accompanyingParents)
     .set({ cancelledAt: new Date() })
@@ -94,7 +94,7 @@ export async function repRemoveTeacher(id: number): Promise<{ ok: boolean }> {
   const rep = await requireRep();
   const own = and(eq(repTeachers.id, id), eq(repTeachers.representativeId, rep.id));
   if (!(await db.query.repTeachers.findFirst({ where: own }))) return { ok: false };
-  if (!(await releasePayments({ students: [], parents: [], teachers: [id] }))) return { ok: false };
+  if (await releasePayments({ students: [], parents: [], teachers: [id] })) return { ok: false };
   const [removed] = await db
     .update(repTeachers)
     .set({ cancelledAt: new Date() })

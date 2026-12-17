@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { repPayments, representatives } from "@/lib/db/schema";
 import { getCurrentEdition } from "@/lib/editions";
 import { loadGroup, payables } from "@/lib/reps/payments";
 import { REP_PRICE_CENTS, freeTeacherIds, money, overpaidTeachers } from "@/lib/reps/pricing";
+import { ConfirmTransferForm } from "../client";
 
 const th = "px-5 py-3";
 const td = "px-5 py-3 align-top";
@@ -19,14 +20,18 @@ export default async function RepresentativePage({ params }: { params: Promise<{
   if (!rep) notFound();
 
   const edition = getCurrentEdition();
-  const [group, payments] = await Promise.all([
+  const [group, all] = await Promise.all([
     loadGroup(id, edition.slug),
     db.query.repPayments.findMany({
-      where: and(eq(repPayments.representativeId, id), eq(repPayments.status, "paid")),
-      orderBy: desc(repPayments.paidAt),
+      where: and(eq(repPayments.representativeId, id), or(eq(repPayments.status, "paid"), eq(repPayments.method, "bank"))),
+      orderBy: [desc(repPayments.paidAt), desc(repPayments.createdAt)],
       with: { items: { columns: { id: true } } },
     }),
   ]);
+  const payments = all.filter((p) => p.status === "paid");
+  // Cancelled invoices stay here in case the money arrives after all.
+  const transfers = all.filter((p) => p.status !== "paid");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Hong_Kong" });
   const { students, teachers } = payables(group);
   const paidStudents = students.filter((s) => s.paid).length;
   const free = freeTeacherIds(teachers, paidStudents);
@@ -88,6 +93,29 @@ export default async function RepresentativePage({ params }: { params: Promise<{
         </table>
       </div>
 
+      {transfers.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-serif text-2xl font-light text-foreground">Bank transfers not received yet</h2>
+          <ul className="divide-y divide-border rounded-2xl border border-border bg-card text-sm">
+            {transfers.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+                <span className="font-semibold text-foreground">{money(p.amountCents)}</span>
+                <span className="font-mono text-xs text-foreground/70">{p.invoiceNumber}</span>
+                <span className="text-foreground/60">
+                  {p.items.length} {p.items.length === 1 ? "person" : "people"} · issued {p.createdAt.toLocaleDateString("en-GB")}
+                </span>
+                {p.status === "pending" ? (
+                  <a href={`/admin/representatives/invoices/${p.id}`} className="text-xs font-semibold underline underline-offset-4">Invoice (PDF)</a>
+                ) : (
+                  <span className="text-xs font-semibold text-foreground/60">Cancelled by the representative</span>
+                )}
+                <ConfirmTransferForm id={p.id} amount={money(p.amountCents)} today={today} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {payments.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="font-serif text-2xl font-light text-foreground">Payments</h2>
@@ -99,8 +127,9 @@ export default async function RepresentativePage({ params }: { params: Promise<{
                   {p.payer === "family" ? "Family" : "Representative"} · {p.items.length} {p.items.length === 1 ? "person" : "people"}
                 </span>
                 <span className="text-foreground/60">{p.paidAt?.toLocaleDateString("en-GB")}</span>
-                <span className="font-mono text-xs text-foreground/60">{p.stripePaymentIntentId}</span>
-                {p.needsReview && <span className="text-xs font-semibold text-destructive">Someone here was already paid for: refund the difference in Stripe</span>}
+                <span className="font-mono text-xs text-foreground/60">{p.method === "bank" ? `Bank: ${p.bankReference}` : p.stripePaymentIntentId}</span>
+                {p.invoiceNumber && <a href={`/admin/representatives/invoices/${p.id}`} className="text-xs font-semibold underline underline-offset-4">{p.invoiceNumber}</a>}
+                {p.needsReview && <span className="text-xs font-semibold text-destructive">Someone here was already paid for: refund the difference</span>}
               </li>
             ))}
           </ul>

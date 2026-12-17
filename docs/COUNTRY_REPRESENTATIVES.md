@@ -1,7 +1,7 @@
 # Country representatives
 
 Portal on `partners.*` (route `/rep`). Representatives register their own students,
-accompanying parents and teachers, and pay for them by card.
+accompanying parents and teachers, and pay for them by card or bank transfer.
 
 ## Access
 
@@ -29,7 +29,19 @@ Free places are worked out from the number of paid students, not stored. Student
 - A person can be in one open Stripe checkout only. Starting a new one closes the old one.
 - The webhook (`metadata.kind = "rep_payment"`) and the return page both record the payment; repeating it is harmless.
 - If someone is paid for twice, the second payment is kept and marked "Refund needed" in admin. Refunds are made by hand in Stripe.
-- Bank transfers are not supported: there is no "mark as paid".
+
+## Invoices and bank transfers
+
+Invoices are issued by EdSquare Limited (`lib/reps/invoice.ts`, `components/invoices/edsquare-invoice-pdf.tsx`).
+
+- Numbers are random and unique: `EDS-INV-` and 8 digits. The content is stored with the payment when it starts and never changes afterwards.
+- **Card:** the invoice is issued when the payment succeeds, marked "Paid in full", and emailed to whoever paid. Families download theirs from the payment link, representatives from `/payments`.
+- **Bank transfer (representatives only):** "Pay by bank transfer" issues an invoice with EdSquare's bank details. The people on it can't be paid for another way until it is paid or the representative cancels it.
+- When the money arrives **in full**, an admin opens the representative's page, enters the date and bank reference and presses **Money received**. Everyone on the invoice becomes paid and the paid invoice is emailed. This also works for an invoice that was cancelled in the meantime.
+- Representatives fill in their name and address once, before the first payment. Later changes apply to new invoices only.
+- Invoices show our prices only. A representative's own markup isn't known to the system. A family never sees an invoice or amount paid by the representative.
+- Transfers are offered until the edition's `paymentDueDate`, and only if `EDSQUARE_BANK_DETAILS` is set, as `Label: value | Label: value`. Keep the account out of the repository.
+- People who apply on the website without a representative don't get this invoice.
 
 ## Results
 
@@ -42,6 +54,7 @@ Only totals per topic are stored. Never put questions or answer keys in the shee
 
 ## Deployment
 
-1. Apply `drizzle/0021_country_representatives.sql`, then `drizzle/0022_program_results.sql`, **by hand, before** deploying: existing queries read the new columns. They only add; do not use `db:migrate` (production does not track every migration).
+1. Apply `drizzle/0021_country_representatives.sql`, then `drizzle/0022_program_results.sql`, then `drizzle/0023_rep_invoices.sql`, **by hand, before** deploying: existing queries read the new columns. They only add; do not use `db:migrate` (production does not track every migration).
 2. The informatics judge branch also has a migration `0021`. Renumber whichever is merged second.
-3. Stripe already needs `checkout.session.completed`. Add `checkout.session.async_payment_succeeded` if delayed payment methods are enabled.
+3. Set `EDSQUARE_BANK_DETAILS` to offer bank transfers.
+4. Stripe already needs `checkout.session.completed`. Add `checkout.session.async_payment_succeeded` if delayed payment methods are enabled.

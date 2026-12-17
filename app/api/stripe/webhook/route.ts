@@ -3,7 +3,7 @@ import { stripe } from "@/lib/stripe";
 import { db } from "@/lib/db";
 import { applications, payments, participants, enrollments } from "@/lib/db/schema";
 import { sendApplicationConfirmation } from "@/lib/applications/email";
-import { settleRepPayment } from "@/lib/reps/payments";
+import { settleCheckout } from "@/lib/reps/payments";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 import { sendPaymentConfirmationEmail } from "@/lib/send-payment-email";
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") &&
     event.data.object.metadata?.kind === "rep_payment"
   ) {
-    await settleRepPayment(event.data.object);
+    await settleCheckout(event.data.object);
     return NextResponse.json({ received: true });
   }
 

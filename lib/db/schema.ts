@@ -1,4 +1,5 @@
 ﻿import { relations, sql } from "drizzle-orm";
+import type { InvoiceContent } from "@/lib/reps/invoice";
 import {
   AnyPgColumn,
   boolean,
@@ -1401,6 +1402,10 @@ export const representatives = pgTable("representatives", {
   organization: text("organization"),
   phone: text("phone"),
   country: text("country"),
+  // Printed on invoices. Asked for before the first payment.
+  billingName: text("billing_name"),
+  billingAddress: text("billing_address"),
+  billingRegNo: text("billing_reg_no"),
   status: representativeStatusEnum("status").notNull().default("approved"),
   // Null until the representative sets a password with an emailed code.
   passwordHash: text("password_hash"),
@@ -1457,11 +1462,14 @@ export const repInviteLinks = pgTable(
 
 export const repPaymentPayerEnum = pgEnum("rep_payment_payer", ["representative", "family"]);
 export const repPaymentStatusEnum = pgEnum("rep_payment_status", ["pending", "paid", "expired"]);
+export const repPaymentMethodEnum = pgEnum("rep_payment_method", ["card", "bank"]);
 export const repPaymentItemKindEnum = pgEnum("rep_payment_item_kind", ["student", "parent", "teacher"]);
 
-// One Stripe Checkout for people registered by a representative. It is paid
-// either by the representative (any number of people) or by a family through
-// the student's payment link.
+// One payment for people registered by a representative. It is paid either by
+// the representative (any number of people, by card or bank transfer) or by a
+// family through the student's payment link (card). Every payment carries its
+// EdSquare invoice, which is issued once the payment is paid, or straight away
+// for a bank transfer.
 export const repPayments = pgTable(
   "rep_payments",
   {
@@ -1472,9 +1480,17 @@ export const repPayments = pgTable(
     editionSlug: text("edition_slug").notNull(),
     payer: repPaymentPayerEnum("payer").notNull(),
     status: repPaymentStatusEnum("status").notNull().default("pending"),
+    method: repPaymentMethodEnum("method").notNull().default("card"),
     amountCents: integer("amount_cents").notNull(),
     stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
+    // Bank transfers: the bank's reference and the admin who confirmed the money.
+    bankReference: text("bank_reference"),
+    confirmedBy: text("confirmed_by").references(() => user.id, { onDelete: "set null" }),
+    // Null only for payments made before invoices existed.
+    invoiceNumber: text("invoice_number").unique(),
+    invoice: jsonb("invoice").$type<InvoiceContent>(),
+    receiptSentAt: timestamp("receipt_sent_at"),
     // Set when someone in this payment had already been paid for elsewhere,
     // so an admin must refund the difference.
     needsReview: boolean("needs_review").notNull().default(false),
@@ -1651,6 +1667,8 @@ export const repPaymentRelations = relations(repPayments, ({ one, many }) => ({
 
 export const repPaymentItemRelations = relations(repPaymentItems, ({ one }) => ({
   payment: one(repPayments, { fields: [repPaymentItems.paymentId], references: [repPayments.id] }),
+  application: one(applications, { fields: [repPaymentItems.applicationId], references: [applications.id] }),
+  parent: one(accompanyingParents, { fields: [repPaymentItems.parentId], references: [accompanyingParents.id] }),
 }));
 
 export const accompanyingParentRelations = relations(accompanyingParents, ({ one }) => ({

@@ -64,6 +64,8 @@ export type Edition = {
   hostStory?: { body: string; image: EditionPhoto; facts: [string, string][] };
   /** Use the Hangzhou footage instead of a still hero image. */
   heroVideo?: boolean;
+  /** Last day for bank transfers to arrive (ISO date). */
+  paymentDueDate?: string;
   /** Published tuition per participant. */
   price?: {
     amount: number;
@@ -98,6 +100,7 @@ export const EDITIONS: Edition[] = [
     host: "Shaoxing University",
     hostLogo: "/partners/shaoxing-university.png",
     price: { amount: 1300, currency: "USD", label: "$1,300", validFrom: "2026-11-02" },
+    paymentDueDate: "2026-12-25",
     startDate: "2027-01-03",
     endDate: "2027-01-09",
     dateLabel: "3–9 January 2027",
