@@ -10,6 +10,7 @@ import { localizeEdition, subjectLabel } from "@/lib/editions-ru";
 import { localizePath } from "@/lib/i18n/config";
 import { getLocale } from "@/lib/i18n/server";
 import { requireRep } from "@/lib/reps/auth";
+import { cardRate } from "@/lib/reps/card-rate";
 import { bankTransfer } from "@/lib/reps/invoice";
 import { loadGroup, reconcilePending } from "@/lib/reps/payments";
 import { REP_PRICE_CENTS, STUDENTS_PER_FREE_TEACHER, money } from "@/lib/reps/pricing";
@@ -54,7 +55,7 @@ export default async function RepPaymentsPage({ searchParams }: { searchParams: 
   const edition = getCurrentEdition();
   if ((await searchParams).done) await reconcilePending(eq(repPayments.representativeId, rep.id));
 
-  const [group, payments] = await Promise.all([
+  const [group, payments, rate] = await Promise.all([
     loadGroup(rep.id, edition.slug),
     db.query.repPayments.findMany({
       where: and(
@@ -64,6 +65,7 @@ export default async function RepPaymentsPage({ searchParams }: { searchParams: 
       orderBy: [desc(repPayments.paidAt), desc(repPayments.createdAt)],
       with: { items: true },
     }),
+    cardRate(),
   ]);
 
   const history = payments.filter((p) => p.status === "paid");
@@ -136,7 +138,7 @@ export default async function RepPaymentsPage({ searchParams }: { searchParams: 
             </ul>
           </section>
         )}
-        <PaymentsBoard rows={rows} canTransfer={!!bankTransfer(edition)} canPay={!!rep.billingName && !!rep.billingAddress} />
+        <PaymentsBoard rows={rows} canTransfer={!!bankTransfer(edition)} rate={rate} canPay={!!rep.billingName && !!rep.billingAddress} />
       </div>
       {history.length > 0 && (
         <section className="mt-10">

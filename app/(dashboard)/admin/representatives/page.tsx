@@ -2,7 +2,7 @@ import Link from "next/link";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
-import { applications, repPayments, representatives, type Representative } from "@/lib/db/schema";
+import { applications, repPaymentItems, repPayments, representatives, type Representative } from "@/lib/db/schema";
 import { PARTNERS_URL } from "@/lib/portal-urls";
 import { money } from "@/lib/reps/pricing";
 import { AddRepresentativeForm, RepresentativeToggle, ReviewButtons } from "./client";
@@ -42,10 +42,12 @@ export default async function RepresentativesPage() {
     db
       .select({
         repId: repPayments.representativeId,
-        cents: sql<number>`sum(${repPayments.amountCents})::int`,
+        // Program fees only, without the card fee that goes to Stripe.
+        cents: sql<number>`sum(${repPaymentItems.amountCents})::int`,
         review: sql<boolean>`bool_or(${repPayments.needsReview})`,
       })
       .from(repPayments)
+      .innerJoin(repPaymentItems, eq(repPaymentItems.paymentId, repPayments.id))
       .where(eq(repPayments.status, "paid"))
       .groupBy(repPayments.representativeId),
     db

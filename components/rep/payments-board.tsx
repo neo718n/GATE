@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { StatusPill } from "@/components/rep/status-pill";
 import { repPay, repPayByTransfer } from "@/lib/actions/rep-payments";
 import { useLocale } from "@/lib/i18n/client";
+import { addCardFee, type CardRate } from "@/lib/reps/card-fee";
 import { REP_PRICE_CENTS, money, quote, type PersonKind } from "@/lib/reps/pricing";
 
 export type BoardRow = { kind: PersonKind; id: number; name: string; detail: string; paid: boolean; invoiced: boolean };
@@ -19,8 +20,9 @@ const T = {
     teacher: "Teacher",
     selected: (n: number) => `${n} selected`,
     freeNote: (n: number) => `${n === 1 ? "1 teacher is" : `${n} teachers are`} free with this group`,
-    pay: "Pay by card",
-    transfer: "Pay by bank transfer",
+    pay: (a: string) => `Pay ${a} by card`,
+    feeNote: (a: string) => `Card total includes a ${a} processing fee`,
+    transfer: (a: string) => `Pay ${a} by bank transfer`,
     confirmTransfer: (a: string) => `Issue an invoice for ${a} to pay by bank transfer? These people can't be paid for another way until you pay or cancel it.`,
     issued: "Invoice issued and sent to your email",
     issuedNoEmail: "Invoice issued. The email didn't go out, so download it above.",
@@ -44,8 +46,9 @@ const T = {
     teacher: "Учитель",
     selected: (n: number) => `Выбрано: ${n}`,
     freeNote: (n: number) => `Бесплатных мест для учителей в этой группе: ${n}`,
-    pay: "Оплатить картой",
-    transfer: "Банковский перевод",
+    pay: (a: string) => `Картой ${a}`,
+    feeNote: (a: string) => `При оплате картой добавляется комиссия ${a}`,
+    transfer: (a: string) => `Переводом ${a}`,
     confirmTransfer: (a: string) => `Выставить счёт на ${a} для банковского перевода? Пока вы его не оплатите или не отмените, за этих людей нельзя заплатить другим способом.`,
     issued: "Счёт выставлен и отправлен вам на почту",
     issuedNoEmail: "Счёт выставлен, но письмо не отправилось. Скачайте его выше.",
@@ -65,7 +68,7 @@ const T = {
 
 const keyOf = (r: Pick<BoardRow, "kind" | "id">) => `${r.kind}-${r.id}`;
 
-export function PaymentsBoard({ rows, canTransfer, canPay }: { rows: BoardRow[]; canTransfer: boolean; canPay: boolean }) {
+export function PaymentsBoard({ rows, canTransfer, canPay, rate }: { rows: BoardRow[]; canTransfer: boolean; canPay: boolean; rate: CardRate }) {
   const locale = useLocale();
   const t = T[locale];
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -76,6 +79,7 @@ export function PaymentsBoard({ rows, canTransfer, canPay }: { rows: BoardRow[];
   const selection = { students: chosen("student"), parents: chosen("parent"), teachers: chosen("teacher") };
   const group = { students: payable("student"), parents: payable("parent"), teachers: payable("teacher") };
   const q = quote(group, selection);
+  const card = addCardFee(q.totalCents, rate);
   // Every teacher whose place would be free after this payment, ticked or not.
   const free = new Set(quote(group, { ...selection, teachers: group.teachers.map((x) => x.id) }).freeTeachers);
 
@@ -155,16 +159,17 @@ export function PaymentsBoard({ rows, canTransfer, canPay }: { rows: BoardRow[];
               {free.size > 0 && ` · ${t.freeNote(free.size)}`}
             </span>
             <span className="font-serif text-3xl font-medium tabular-nums">{money(q.totalCents)}</span>
+            {card.feeCents > 0 && <span className="text-[12px] text-ivory/70">{t.feeNote(money(card.feeCents))}</span>}
           </div>
           {canPay ? (
             <div className="flex flex-wrap gap-3">
               {canTransfer && (
                 <button type="button" onClick={transfer} disabled={pending || q.totalCents === 0} className="inline-flex h-12 items-center gap-2 rounded-full border border-ivory/35 px-6 text-[14px] font-semibold text-ivory hover:border-ivory disabled:opacity-60">
-                  <Landmark className="h-4 w-4" /> {t.transfer}
+                  <Landmark className="h-4 w-4" /> {t.transfer(money(q.totalCents))}
                 </button>
               )}
               <button type="button" onClick={pay} disabled={pending || q.totalCents === 0} className="inline-flex h-12 items-center gap-2 rounded-full bg-gate-gold px-6 text-[14px] font-semibold text-ink hover:bg-gate-gold-2 disabled:opacity-60">
-                {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} {t.pay}
+                {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} {t.pay(money(card.totalCents))}
               </button>
             </div>
           ) : (

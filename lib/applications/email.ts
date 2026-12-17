@@ -6,6 +6,7 @@ import { getEdition } from "@/lib/editions";
 import { localizeEdition, subjectLabel } from "@/lib/editions-ru";
 import { DEFAULT_FROM, resend } from "@/lib/email";
 import type { Locale } from "@/lib/i18n/config";
+import { money } from "@/lib/reps/pricing";
 import { CONTACT_METHODS } from "./schema";
 
 const esc = (s: string) =>
@@ -64,7 +65,7 @@ export async function sendApplicationConfirmation(app: Application, locale: Loca
     [t.participant, `${app.firstName} ${app.lastName}`],
     [t.program, edition ? `${edition.name} · ${edition.city} · ${edition.dateLabel}` : app.editionSlug],
     [t.subjectGrade, `${subjectLabel(app.subject, locale)} · ${t.grade(app.grade)}`],
-    ...(paid && app.amountCents ? ([[t.paidLabel, `$${(app.amountCents / 100).toLocaleString("en-US")}`]] as [string, string][]) : []),
+    ...(paid && app.amountCents ? ([[t.paidLabel, money(app.amountCents)]] as [string, string][]) : []),
   ];
 
   const { error } = await resend.emails.send({

@@ -25,12 +25,13 @@ export default async function RepresentativePage({ params }: { params: Promise<{
     db.query.repPayments.findMany({
       where: and(eq(repPayments.representativeId, id), or(eq(repPayments.status, "paid"), eq(repPayments.method, "bank"))),
       orderBy: [desc(repPayments.paidAt), desc(repPayments.createdAt)],
-      with: { items: { columns: { id: true } } },
+      with: { items: { columns: { id: true, amountCents: true } } },
     }),
   ]);
   const payments = all.filter((p) => p.status === "paid");
   // Cancelled invoices stay here in case the money arrives after all.
   const transfers = all.filter((p) => p.status !== "paid");
+  const cardFee = (p: (typeof all)[number]) => p.amountCents - p.items.reduce((n, i) => n + i.amountCents, 0);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Hong_Kong" });
   const { students, teachers } = payables(group);
   const paidStudents = students.filter((s) => s.paid).length;
@@ -123,6 +124,7 @@ export default async function RepresentativePage({ params }: { params: Promise<{
             {payments.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-4">
                 <span className="font-semibold text-foreground">{money(p.amountCents)}</span>
+                {cardFee(p) > 0 && <span className="text-xs text-foreground/60">incl. {money(cardFee(p))} card fee</span>}
                 <span className="text-foreground/70">
                   {p.payer === "family" ? "Family" : "Representative"} · {p.items.length} {p.items.length === 1 ? "person" : "people"}
                 </span>

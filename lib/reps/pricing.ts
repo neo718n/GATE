@@ -15,7 +15,9 @@ export const STUDENTS_PER_FREE_TEACHER = 10;
 
 export const freeTeacherPlaces = (paidStudents: number) => Math.floor(paidStudents / STUDENTS_PER_FREE_TEACHER);
 
-export const money = (cents: number) => `$${(cents / 100).toLocaleString("en-US")}`;
+/** "$900", or "$956.75" when there are cents. */
+export const money = (cents: number) =>
+  `$${(cents / 100).toLocaleString("en-US", cents % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : undefined)}`;
 
 type Payable = { id: number; paid: boolean };
 

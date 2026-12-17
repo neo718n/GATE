@@ -8,6 +8,8 @@ import { localizeEdition, subjectLabel } from "@/lib/editions-ru";
 import { getLocale } from "@/lib/i18n/server";
 import { hasAccess } from "@/lib/reps/auth";
 import { reconcilePending } from "@/lib/reps/payments";
+import { addCardFee } from "@/lib/reps/card-fee";
+import { cardRate } from "@/lib/reps/card-rate";
 import { REP_PRICE_CENTS, money } from "@/lib/reps/pricing";
 import { PayButton } from "./pay-button";
 
@@ -27,6 +29,7 @@ const T = {
     student: "Student",
     parent: "Accompanying parent",
     grade: (g: number) => `Grade ${g}`,
+    fee: "Card processing fee",
     total: "Total",
     paid: "Paid",
     secure: "Secure card payment by Stripe.",
@@ -44,6 +47,7 @@ const T = {
     student: "Ученик",
     parent: "Сопровождающий родитель",
     grade: (g: number) => `${g} класс`,
+    fee: "Комиссия за оплату картой",
     total: "Итого",
     paid: "Оплачено",
     secure: "Безопасная оплата картой через Stripe.",
@@ -127,6 +131,7 @@ export default async function FamilyPaymentPage({
       ]
     : [];
   const due = lines.filter((l) => !l.paid).reduce((sum, l) => sum + l.price, 0);
+  const card = due > 0 ? addCardFee(due, await cardRate()) : { feeCents: 0, totalCents: 0 };
   const open =
     !!student?.representative &&
     student.status !== "cancelled" &&
@@ -169,11 +174,17 @@ export default async function FamilyPaymentPage({
               <span className="text-[15px] font-semibold tabular-nums text-ink">{l.paid ? t.paid : money(l.price)}</span>
             </li>
           ))}
+          {due > 0 && (
+            <li className="flex items-center justify-between gap-4 py-4">
+              <span className="text-[15px] text-ink-2">{t.fee}</span>
+              <span className="text-[15px] font-semibold tabular-nums text-ink">{money(card.feeCents)}</span>
+            </li>
+          )}
         </ul>
         {due > 0 && (
           <div className="mt-2 flex items-end justify-between border-t border-ink/15 pt-5">
             <span className="text-[14px] text-ink-2">{t.total}</span>
-            <span className="font-serif text-4xl font-medium tabular-nums text-ink">{money(due)}</span>
+            <span className="font-serif text-4xl font-medium tabular-nums text-ink">{money(card.totalCents)}</span>
           </div>
         )}
       </div>
@@ -187,7 +198,7 @@ export default async function FamilyPaymentPage({
       {due > 0 && (
         <div className="flex flex-col gap-3">
           {done && <p role="status" className="rounded-2xl bg-gate-gold/15 px-4 py-3 text-[13px] text-ink">{t.checking}</p>}
-          <PayButton token={token} amount={money(due)} />
+          <PayButton token={token} amount={money(card.totalCents)} />
           <p className="text-center text-[12px] text-ink-3">{t.secure}</p>
         </div>
       )}

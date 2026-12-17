@@ -17,6 +17,8 @@ import { getEdition, isPast } from "@/lib/editions";
 import { localizeEdition } from "@/lib/editions-ru";
 import type { Locale } from "@/lib/i18n/config";
 import { stripe } from "@/lib/stripe";
+import { addCardFee } from "./card-fee";
+import { cardRate } from "./card-rate";
 import { sendInvoice } from "./emails";
 import { bankTransfer, invoiceItems, invoiceNumber, invoiceProgramme, type BankDetails, type BillTo } from "./invoice";
 import { quote, type PersonKind, type Quote, type Selection } from "./pricing";
@@ -140,7 +142,7 @@ type PaymentInput = {
  * Records a pending payment with its price and invoice, after closing any
  * other open checkout for the same people.
  */
-async function openPayment(input: PaymentInput, bank?: BankDetails): Promise<{ ok: true; payment: RepPayment; quote: Quote } | PaymentFailure> {
+async function openPayment(input: PaymentInput, bank?: BankDetails): Promise<{ ok: true; payment: RepPayment; quote: Quote; feeCents: number } | PaymentFailure> {
   const edition = getEdition(input.editionSlug);
   if (!edition || isPast(edition)) return { ok: false, reason: "closed" };
 
@@ -156,6 +158,8 @@ async function openPayment(input: PaymentInput, bank?: BankDetails): Promise<{ o
   const q = quote(payables(group), selection);
   if (!q.items.length) return { ok: false, reason: "nothing_to_pay" };
 
+  // The payer covers the card fee, so our price arrives in full. Transfers have none.
+  const feeCents = bank ? 0 : addCardFee(q.totalCents, await cardRate()).feeCents;
   const id = randomUUID();
   const [[payment]] = await db.batch([
     db
@@ -166,12 +170,12 @@ async function openPayment(input: PaymentInput, bank?: BankDetails): Promise<{ o
         editionSlug: input.editionSlug,
         payer: input.payer,
         method: bank ? "bank" : "card",
-        amountCents: q.totalCents,
+        amountCents: q.totalCents + feeCents,
         invoiceNumber: await freeInvoiceNumber(),
         invoice: {
           billTo: input.billTo,
           programme: invoiceProgramme(edition),
-          items: invoiceItems(group, q),
+          items: [...invoiceItems(group, q), ...(feeCents ? [{ description: "Card processing fee", amountCents: feeCents }] : [])],
           bank,
           freeTeachers: q.freeTeachers,
         },
@@ -196,7 +200,7 @@ async function openPayment(input: PaymentInput, bank?: BankDetails): Promise<{ o
     await expire(id);
     return { ok: false, reason: late ?? "failed" };
   }
-  return { ok: true, payment, quote: q };
+  return { ok: true, payment, quote: q, feeCents };
 }
 
 /** Representatives' payments and individual applications share one set of numbers. */
@@ -211,6 +215,8 @@ export async function freeInvoiceNumber(): Promise<string> {
   }
 }
 
+const FEE_LABEL: Record<Locale, string> = { en: "Card processing fee", ru: "Комиссия за оплату картой" };
+
 const LINE_LABELS: Record<Locale, Record<PersonKind, string>> = {
   en: { student: "Student", parent: "Accompanying parent", teacher: "Teacher" },
   ru: { student: "Ученик", parent: "Сопровождающий родитель", teacher: "Учитель" },
@@ -222,7 +228,7 @@ export async function startRepCheckout(
 ): Promise<CheckoutResult> {
   const opened = await openPayment(input);
   if (!opened.ok) return opened;
-  const { quote: q, payment: { id } } = opened;
+  const { quote: q, feeCents, payment: { id } } = opened;
   const edition = localizeEdition(getEdition(input.editionSlug)!, input.locale);
   const giveUp = async () => {
     await expire(id);
@@ -235,13 +241,12 @@ export async function startRepCheckout(
 
   let session: Stripe.Checkout.Session;
   try {
-    // G.A.T.E. absorbs the card fee, as it does for individual applications.
     session = await stripe.checkout.sessions.create({
       mode: "payment",
       locale: input.locale,
       ...(input.email ? { customer_email: input.email, payment_intent_data: { receipt_email: input.email } } : {}),
       client_reference_id: id,
-      line_items: kinds.map((g) => ({
+      line_items: [...kinds.map((g) => ({
         quantity: g.items.length,
         price_data: {
           currency: "usd",
@@ -251,7 +256,10 @@ export async function startRepCheckout(
             description: `${edition.city}, ${edition.dateLabel}`,
           },
         },
-      })),
+      })), {
+        quantity: 1,
+        price_data: { currency: "usd", unit_amount: feeCents, product_data: { name: FEE_LABEL[input.locale] } },
+      }],
       metadata: { kind: "rep_payment", paymentId: id, locale: input.locale },
       success_url: input.successUrl,
       cancel_url: input.cancelUrl,

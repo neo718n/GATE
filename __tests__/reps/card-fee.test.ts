@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import type Stripe from "stripe";
+import { DEFAULT_CARD_RATE, addCardFee, rateFromCharges } from "@/lib/reps/card-fee";
+import { money } from "@/lib/reps/pricing";
+
+const tx = (o: { country?: string; usd?: number; currency?: string; amount: number; fee: number }) =>
+  ({
+    currency: o.currency ?? "hkd",
+    amount: o.amount,
+    fee: o.fee,
+    source: { object: "charge", currency: "usd", amount: o.usd ?? 130_000, payment_method_details: { card: { country: o.country ?? "US" } } },
+  }) as unknown as Stripe.BalanceTransaction;
+// A real charge of $1,300 from 2 November 2026.
+const real = tx({ amount: 1_019_979, fee: 60_414 });
+
+describe("card fee", () => {
+  it("leaves our full price after Stripe's fee", () => {
+    for (const net of [85_000, 90_000, 175_000, 810_000]) {
+      const { feeCents, totalCents } = addCardFee(net, DEFAULT_CARD_RATE);
+      const kept = totalCents - (totalCents * 0.059 + 30);
+      expect(kept).toBeGreaterThanOrEqual(net - 0.001);
+      expect(kept).toBeLessThan(net + 1);
+      expect(totalCents - feeCents).toBe(net);
+    }
+    expect(addCardFee(90_000, DEFAULT_CARD_RATE).totalCents).toBe(95_675);
+    expect(addCardFee(0, DEFAULT_CARD_RATE).totalCents).toBe(0);
+  });
+
+  it("reads the rate from the newest suitable charge", () => {
+    expect(rateFromCharges([real])).toEqual({ percent: 0.059, fixedCents: 30 });
+    const hk = tx({ country: "HK", amount: 1_019_979, fee: 55_314 });
+    const small = tx({ usd: 2_606, amount: 20_423, fee: 1_439 });
+    expect(rateFromCharges([hk, small, real])?.percent).toBe(0.059);
+    // Paid out in dollars: no conversion.
+    expect(rateFromCharges([tx({ currency: "usd", amount: 95_675, fee: 3_761 }), real])?.percent).toBe(0.039);
+    expect(rateFromCharges([tx({ amount: 1_000_000, fee: 300_000 })])).toBeNull();
+    expect(rateFromCharges([])).toBeNull();
+  });
+
+  it("shows cents only when there are any", () => {
+    expect([money(90_000), money(95_675), money(93_750)]).toEqual(["$900", "$956.75", "$937.50"]);
+  });
+});
