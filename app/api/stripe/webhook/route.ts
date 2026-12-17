@@ -3,6 +3,7 @@ import { stripe } from "@/lib/stripe";
 import { db } from "@/lib/db";
 import { applications, payments, participants, enrollments } from "@/lib/db/schema";
 import { sendApplicationConfirmation } from "@/lib/applications/email";
+import { settleRepPayment } from "@/lib/reps/payments";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 import { sendPaymentConfirmationEmail } from "@/lib/send-payment-email";
@@ -30,6 +31,15 @@ export async function POST(req: NextRequest) {
   // Handle successful payment completion
   // Flow: (1) Extract card details from PaymentIntent, (2) Update payment record to "paid",
   // (3) Update enrollment status (or participant status for legacy), (4) Send confirmation email with invoice/receipt
+  // People registered by a representative, paid by them or by the family.
+  if (
+    (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") &&
+    event.data.object.metadata?.kind === "rep_payment"
+  ) {
+    await settleRepPayment(event.data.object);
+    return NextResponse.json({ received: true });
+  }
+
   // Program applications (apply.* subdomain) have their own table and flow.
   if (event.type === "checkout.session.completed" && event.data.object.metadata?.kind === "application") {
     const session = event.data.object as Stripe.Checkout.Session;

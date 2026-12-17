@@ -44,6 +44,7 @@ export default async function RepStudentsPage() {
           contactMethod: r.contactMethod,
           contactValue: r.contactValue,
           viaLink: r.inviteLink?.label ?? null,
+          paid: r.status === "paid",
           createdAt: r.createdAt.toISOString(),
         }))}
       />

@@ -12,3 +12,6 @@ export const PARTNERS_URL =
 export const MAIN_URL = PROD ? "https://gate-assessment.org" : "http://localhost:3000";
 
 export const inviteUrl = (token: string) => `${APPLY_URL}/r/${token}`;
+
+/** Page where a family pays for one student of a representative. */
+export const payUrl = (token: string) => `${APPLY_URL}/pay/${token}`;

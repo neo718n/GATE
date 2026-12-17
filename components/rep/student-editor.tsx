@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useRef, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ApplicationForm } from "@/components/apply/application-form";
@@ -20,6 +20,7 @@ const T = {
     confirm: "Remove this student from your list?",
     removed: "Student removed",
     remove: "Remove student",
+    removeFailed: "Couldn't remove: a payment for this student may already be completed.",
   },
   ru: {
     save: "Сохранить изменения",
@@ -29,23 +30,31 @@ const T = {
     confirm: "Удалить этого ученика из списка?",
     removed: "Ученик удалён",
     remove: "Удалить ученика",
+    removeFailed: "Не удалось удалить: возможно, оплата за ученика уже прошла.",
   },
 };
 
-/** Add/edit wrapper: saves through the given action, then returns to the list. */
+/**
+ * Add/edit wrapper. A new student opens on their own page, where accompanying
+ * parents and the payment link are; an edited one returns to the list.
+ */
 export function StudentEditor({
   submit,
   initial,
   studentId,
+  removable,
 }: {
   submit: (values: unknown) => Promise<SubmitResult>;
   initial?: Initial;
   studentId?: number;
+  /** False once anyone in the family is paid for. */
+  removable?: boolean;
 }) {
   const router = useRouter();
   const locale = useLocale();
   const t = T[locale];
   const [pending, start] = useTransition();
+  const addedId = useRef<number | undefined>(undefined);
   const list = localizePath("/students", locale);
 
   return (
@@ -53,22 +62,26 @@ export function StudentEditor({
       <ApplicationForm
         mode="rep"
         initial={initial}
-        submit={submit}
+        submit={async (values) => {
+          const res = await submit(values);
+          if (res.ok) addedId.current = res.id;
+          return res;
+        }}
         submitLabel={studentId ? t.save : t.add}
         onSaved={(ref) => {
           toast.success(studentId ? t.saved : t.added(ref));
-          router.push(list);
+          router.push(addedId.current ? `${list}/${addedId.current}` : list);
           router.refresh();
         }}
       />
-      {studentId && (
+      {studentId && removable && (
         <button
           type="button"
           disabled={pending}
           onClick={() => {
             if (!window.confirm(t.confirm)) return;
             start(async () => {
-              await repRemoveStudent(studentId);
+              if (!(await repRemoveStudent(studentId)).ok) return void toast.error(t.removeFailed);
               toast.success(t.removed);
               router.push(list);
               router.refresh();

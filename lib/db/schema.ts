@@ -2,6 +2,7 @@
 import {
   AnyPgColumn,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -1385,12 +1386,28 @@ export const contactMethodEnum = pgEnum("contact_method", [
   "email",
 ]);
 
+// Self-registered representatives start as "pending". Rows added by an admin
+// (and every row that existed before self-registration) are "approved".
+export const representativeStatusEnum = pgEnum("representative_status", [
+  "pending",
+  "approved",
+  "rejected",
+]);
+
 export const representatives = pgTable("representatives", {
   id: serial("id").primaryKey(),
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
   organization: text("organization"),
   phone: text("phone"),
+  country: text("country"),
+  status: representativeStatusEnum("status").notNull().default("approved"),
+  // Null until the representative sets a password with an emailed code.
+  passwordHash: text("password_hash"),
+  failedLogins: integer("failed_logins").notNull().default(0),
+  lockedUntil: timestamp("locked_until"),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
   active: boolean("active").notNull().default(true),
   notes: text("notes"),
   lastLoginAt: timestamp("last_login_at"),
@@ -1438,6 +1455,35 @@ export const repInviteLinks = pgTable(
   (t) => ({ repIdx: index("rep_invite_links_rep_idx").on(t.representativeId) }),
 );
 
+export const repPaymentPayerEnum = pgEnum("rep_payment_payer", ["representative", "family"]);
+export const repPaymentStatusEnum = pgEnum("rep_payment_status", ["pending", "paid", "expired"]);
+export const repPaymentItemKindEnum = pgEnum("rep_payment_item_kind", ["student", "parent", "teacher"]);
+
+// One Stripe Checkout for people registered by a representative. It is paid
+// either by the representative (any number of people) or by a family through
+// the student's payment link.
+export const repPayments = pgTable(
+  "rep_payments",
+  {
+    id: text("id").primaryKey(),
+    representativeId: integer("representative_id")
+      .notNull()
+      .references(() => representatives.id, { onDelete: "restrict" }),
+    editionSlug: text("edition_slug").notNull(),
+    payer: repPaymentPayerEnum("payer").notNull(),
+    status: repPaymentStatusEnum("status").notNull().default("pending"),
+    amountCents: integer("amount_cents").notNull(),
+    stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
+    // Set when someone in this payment had already been paid for elsewhere,
+    // so an admin must refund the difference.
+    needsReview: boolean("needs_review").notNull().default(false),
+    paidAt: timestamp("paid_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({ repIdx: index("rep_payments_rep_idx").on(t.representativeId, t.status) }),
+);
+
 export const applications = pgTable(
   "applications",
   {
@@ -1471,6 +1517,10 @@ export const applications = pgTable(
     stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
     paidAt: timestamp("paid_at"),
+    // Students of a representative: the private payment link and the payment
+    // that covered them. Individual applications leave both empty.
+    payToken: text("pay_token").unique(),
+    repPaymentId: text("rep_payment_id").references(() => repPayments.id, { onDelete: "set null" }),
     confirmationEmailSentAt: timestamp("confirmation_email_sent_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -1482,8 +1532,111 @@ export const applications = pgTable(
   }),
 );
 
+/** Parents travelling with a representative's student. */
+export const accompanyingParents = pgTable(
+  "accompanying_parents",
+  {
+    id: serial("id").primaryKey(),
+    applicationId: integer("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    dateOfBirth: date("date_of_birth").notNull(),
+    gender: genderEnum("gender").notNull(),
+    phone: text("phone").notNull(),
+    email: text("email"),
+    amountCents: integer("amount_cents"),
+    repPaymentId: text("rep_payment_id").references(() => repPayments.id, { onDelete: "set null" }),
+    paidAt: timestamp("paid_at"),
+    cancelledAt: timestamp("cancelled_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({ applicationIdx: index("accompanying_parents_application_idx").on(t.applicationId) }),
+);
+
+/** Teachers travelling with a representative's group. */
+export const repTeachers = pgTable(
+  "rep_teachers",
+  {
+    id: serial("id").primaryKey(),
+    representativeId: integer("representative_id")
+      .notNull()
+      .references(() => representatives.id, { onDelete: "cascade" }),
+    editionSlug: text("edition_slug").notNull(),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    dateOfBirth: date("date_of_birth").notNull(),
+    gender: genderEnum("gender").notNull(),
+    country: text("country").notNull(),
+    school: text("school").notNull(),
+    phone: text("phone").notNull(),
+    email: text("email").notNull(),
+    amountCents: integer("amount_cents"),
+    repPaymentId: text("rep_payment_id").references(() => repPayments.id, { onDelete: "set null" }),
+    paidAt: timestamp("paid_at"),
+    cancelledAt: timestamp("cancelled_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({ repIdx: index("rep_teachers_rep_idx").on(t.representativeId, t.editionSlug) }),
+);
+
+/** Who a payment covers. Exactly one of the three ids is set, matching `kind`. */
+export const repPaymentItems = pgTable(
+  "rep_payment_items",
+  {
+    id: serial("id").primaryKey(),
+    paymentId: text("payment_id")
+      .notNull()
+      .references(() => repPayments.id, { onDelete: "cascade" }),
+    kind: repPaymentItemKindEnum("kind").notNull(),
+    applicationId: integer("application_id").references(() => applications.id, { onDelete: "restrict" }),
+    parentId: integer("parent_id").references(() => accompanyingParents.id, { onDelete: "restrict" }),
+    teacherId: integer("teacher_id").references(() => repTeachers.id, { onDelete: "restrict" }),
+    amountCents: integer("amount_cents").notNull(),
+  },
+  (t) => ({
+    paymentIdx: index("rep_payment_items_payment_idx").on(t.paymentId),
+    applicationIdx: index("rep_payment_items_application_idx").on(t.applicationId),
+    parentIdx: index("rep_payment_items_parent_idx").on(t.parentId),
+    teacherIdx: index("rep_payment_items_teacher_idx").on(t.teacherId),
+    oneTarget: check(
+      "rep_payment_items_one_target",
+      sql`num_nonnulls(${t.applicationId}, ${t.parentId}, ${t.teacherId}) = 1`,
+    ),
+  }),
+);
+
+export const repPaymentRelations = relations(repPayments, ({ one, many }) => ({
+  representative: one(representatives, {
+    fields: [repPayments.representativeId],
+    references: [representatives.id],
+  }),
+  items: many(repPaymentItems),
+}));
+
+export const repPaymentItemRelations = relations(repPaymentItems, ({ one }) => ({
+  payment: one(repPayments, { fields: [repPaymentItems.paymentId], references: [repPayments.id] }),
+}));
+
+export const accompanyingParentRelations = relations(accompanyingParents, ({ one }) => ({
+  application: one(applications, {
+    fields: [accompanyingParents.applicationId],
+    references: [applications.id],
+  }),
+}));
+
+export const repTeacherRelations = relations(repTeachers, ({ one }) => ({
+  representative: one(representatives, {
+    fields: [repTeachers.representativeId],
+    references: [representatives.id],
+  }),
+}));
+
 export const representativeRelations = relations(representatives, ({ many }) => ({
   applications: many(applications),
+  teachers: many(repTeachers),
+  payments: many(repPayments),
   inviteLinks: many(repInviteLinks),
   sessions: many(repSessions),
 }));
@@ -1503,7 +1656,8 @@ export const repSessionRelations = relations(repSessions, ({ one }) => ({
   }),
 }));
 
-export const applicationRelations = relations(applications, ({ one }) => ({
+export const applicationRelations = relations(applications, ({ one, many }) => ({
+  parents: many(accompanyingParents),
   representative: one(representatives, {
     fields: [applications.representativeId],
     references: [representatives.id],
@@ -1518,3 +1672,7 @@ export type Representative = typeof representatives.$inferSelect;
 export type Application = typeof applications.$inferSelect;
 export type NewApplication = typeof applications.$inferInsert;
 export type RepInviteLink = typeof repInviteLinks.$inferSelect;
+export type RepPayment = typeof repPayments.$inferSelect;
+export type RepPaymentItem = typeof repPaymentItems.$inferSelect;
+export type AccompanyingParent = typeof accompanyingParents.$inferSelect;
+export type RepTeacher = typeof repTeachers.$inferSelect;

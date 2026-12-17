@@ -1,11 +1,14 @@
 import { notFound } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { applications } from "@/lib/db/schema";
+import { accompanyingParents, applications } from "@/lib/db/schema";
 import { requireRep } from "@/lib/reps/auth";
 import { PageTitle } from "@/components/rep/rep-shell";
 import { StudentEditor } from "@/components/rep/student-editor";
+import { ParentsPanel, PaymentLinkCard } from "@/components/rep/student-extras";
 import { repUpdateStudent } from "@/lib/actions/applications";
+import { payUrl } from "@/lib/portal-urls";
+import { REP_PRICE_CENTS } from "@/lib/reps/pricing";
 
 export default async function EditStudentPage({ params }: { params: Promise<{ id: string }> }) {
   const rep = await requireRep();
@@ -13,14 +16,34 @@ export default async function EditStudentPage({ params }: { params: Promise<{ id
   if (!Number.isInteger(id)) notFound();
   const s = await db.query.applications.findFirst({
     where: and(eq(applications.id, id), eq(applications.representativeId, rep.id)),
+    with: { parents: { where: isNull(accompanyingParents.cancelledAt), orderBy: asc(accompanyingParents.id) } },
   });
   if (!s || s.status === "cancelled") notFound();
+  const unpaidParents = s.parents.filter((p) => !p.paidAt).length;
+  const dueCents = (s.status === "paid" ? 0 : REP_PRICE_CENTS.student) + unpaidParents * REP_PRICE_CENTS.parent;
 
   return (
     <>
       <PageTitle eyebrow={s.reference} title={`${s.firstName} ${s.lastName}`} />
+      <div className="mb-8 grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+        <ParentsPanel
+          studentId={s.id}
+          parents={s.parents.map((p) => ({
+            id: p.id,
+            paid: !!p.paidAt,
+            firstName: p.firstName,
+            lastName: p.lastName,
+            dateOfBirth: p.dateOfBirth,
+            gender: p.gender,
+            phone: p.phone,
+            email: p.email ?? "",
+          }))}
+        />
+        <PaymentLinkCard studentId={s.id} initialUrl={s.payToken ? payUrl(s.payToken) : null} dueCents={dueCents} />
+      </div>
       <StudentEditor
         studentId={s.id}
+        removable={s.status !== "paid" && unpaidParents === s.parents.length}
         submit={repUpdateStudent.bind(null, s.id)}
         initial={{
           firstName: s.firstName,

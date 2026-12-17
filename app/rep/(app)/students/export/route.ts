@@ -19,6 +19,7 @@ const COLUMNS = [
   ["contactValue", "Contact"],
   ["guardianName", "Guardian"],
   ["guardianPhone", "Guardian phone"],
+  ["paidAt", "Paid on"],
   ["createdAt", "Added"],
 ] as const;
 

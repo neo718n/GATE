@@ -8,19 +8,21 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { motion } from "motion/react";
 import { Toaster } from "sonner";
-import { LayoutGrid, Link2, LogOut, Plus, Users } from "lucide-react";
+import { CreditCard, GraduationCap, LayoutGrid, Link2, LogOut, Plus, Users } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { repSignOut } from "@/lib/actions/applications";
 import { cn } from "@/lib/utils";
 
 const NAV_LABELS = {
-  en: { overview: "Overview", students: "Students", links: "Registration links", add: "Add student", signOut: "Sign out", badge: "Partners" },
-  ru: { overview: "Обзор", students: "Ученики", links: "Ссылки для регистрации", add: "Добавить ученика", signOut: "Выйти", badge: "Партнёрам" },
+  en: { overview: "Overview", students: "Students", teachers: "Teachers", payments: "Payments", links: "Registration links", add: "Add student", signOut: "Sign out", badge: "Partners" },
+  ru: { overview: "Обзор", students: "Ученики", teachers: "Учителя", payments: "Оплата", links: "Ссылки для регистрации", add: "Добавить ученика", signOut: "Выйти", badge: "Партнёрам" },
 };
 
 const NAV_ITEMS = [
   { href: "/dashboard", key: "overview", icon: LayoutGrid },
   { href: "/students", key: "students", icon: Users },
+  { href: "/teachers", key: "teachers", icon: GraduationCap },
+  { href: "/payments", key: "payments", icon: CreditCard },
   { href: "/links", key: "links", icon: Link2 },
 ] as const;
 
@@ -63,11 +65,11 @@ export function RepShell({
         </div>
         <Link
           href="/students/new"
-          className="mb-6 inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-ink text-[14px] font-semibold text-ivory transition-colors hover:bg-gate-700"
+          className="mb-6 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-ink text-[14px] font-semibold text-ivory transition-colors hover:bg-gate-700"
         >
           <Plus className="h-4 w-4" /> {L.add}
         </Link>
-        <nav className="flex flex-col gap-1">
+        <nav className="-mx-1 mb-3 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1">
           {NAV.map((n) => (
             <Link
               key={n.href}
@@ -83,8 +85,8 @@ export function RepShell({
             </Link>
           ))}
         </nav>
-        <LanguageSwitcher className="mt-auto mb-3 w-fit self-center" />
-        <div className="flex items-center gap-3 rounded-2xl bg-ivory p-3">
+        <LanguageSwitcher className="mb-3 w-fit shrink-0 self-center" />
+        <div className="flex shrink-0 items-center gap-3 rounded-2xl bg-ivory p-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-[13px] font-semibold text-gate-gold-2">{initials}</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold text-ink">{rep.organization ?? rep.name}</p>
@@ -98,24 +100,28 @@ export function RepShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
-          <Logo size="xs" variant="light" showTagline={false} />
-          <div className="flex items-center gap-1">
-            <LanguageSwitcher className="mr-1" />
+        <header className="sticky top-0 z-30 border-b border-line bg-white/90 px-4 pb-2 pt-3 backdrop-blur lg:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <Logo size="xs" variant="light" showTagline={false} />
+            <div className="flex items-center gap-1">
+              <LanguageSwitcher className="mr-1" />
+              <button type="button" onClick={signOut} aria-label={L.signOut} className="rounded-xl p-2.5 text-ink-3">
+                <LogOut className="h-[18px] w-[18px]" />
+              </button>
+            </div>
+          </div>
+          <nav className="mt-2 flex justify-between gap-1">
             {NAV.map((n) => (
               <Link
                 key={n.href}
                 href={n.href}
                 aria-label={n.label}
-                className={cn("rounded-xl p-2.5", active(n.href) ? "bg-ivory-2 text-ink" : "text-ink-3")}
+                className={cn("flex h-11 flex-1 items-center justify-center rounded-xl", active(n.href) ? "bg-ivory-2 text-ink" : "text-ink-3")}
               >
                 <n.icon className="h-[18px] w-[18px]" />
               </Link>
             ))}
-            <button type="button" onClick={signOut} aria-label={L.signOut} className="rounded-xl p-2.5 text-ink-3">
-              <LogOut className="h-[18px] w-[18px]" />
-            </button>
-          </div>
+          </nav>
         </header>
         <main className="flex-1 bg-ivory px-4 py-8 md:px-10 md:py-10">{children}</main>
       </div>

@@ -3,22 +3,22 @@
 import { randomBytes } from "crypto";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { applications, repInviteLinks, representatives } from "@/lib/db/schema";
+import { accompanyingParents, applications, repInviteLinks } from "@/lib/db/schema";
 import { getCurrentEdition } from "@/lib/editions";
 import { stripe } from "@/lib/stripe";
-import { requireRole } from "@/lib/authz";
 import { applicationSchema, makeReference, type ApplicationInput } from "@/lib/applications/schema";
 import { sendApplicationConfirmation } from "@/lib/applications/email";
-import { requestRepCode, requireRep, signOutRep, verifyRepCode } from "@/lib/reps/auth";
+import { hasAccess, requireRep, signOutRep } from "@/lib/reps/auth";
+import { releasePayments } from "@/lib/reps/payments";
 import { localizePath } from "@/lib/i18n/config";
 import { getLocale } from "@/lib/i18n/server";
 import { localizeEdition, subjectLabel } from "@/lib/editions-ru";
 
 type FieldErrors = Partial<Record<keyof ApplicationInput | "form", string>>;
 export type SubmitResult =
-  | { ok: true; checkoutUrl?: string; reference: string }
+  | { ok: true; checkoutUrl?: string; reference: string; id?: number }
   | { ok: false; errors: FieldErrors };
 
 async function validate(raw: unknown): Promise<{ ok: true; data: ApplicationInput } | { ok: false; errors: FieldErrors }> {
@@ -129,7 +129,7 @@ export async function submitLinkApplication(token: string, raw: unknown): Promis
     with: { representative: true },
   });
   const locale = await getLocale();
-  if (!link || !link.representative.active) {
+  if (!link || !hasAccess(link.representative)) {
     return {
       ok: false,
       errors: {
@@ -161,14 +161,6 @@ export async function submitLinkApplication(token: string, raw: unknown): Promis
 
 /* ───────────────────────── Representative portal ───────────────────────── */
 
-export async function repRequestCode(email: string) {
-  return requestRepCode(email);
-}
-
-export async function repVerifyCode(email: string, code: string) {
-  return verifyRepCode(email, code);
-}
-
 export async function repSignOut() {
   await signOutRep();
 }
@@ -190,7 +182,7 @@ export async function repAddStudent(raw: unknown): Promise<SubmitResult> {
     })
     .returning();
   revalidatePath("/rep", "layout");
-  return { ok: true, reference: app.reference };
+  return { ok: true, reference: app.reference, id: app.id };
 }
 
 export async function repUpdateStudent(id: number, raw: unknown): Promise<SubmitResult> {
@@ -211,13 +203,29 @@ export async function repUpdateStudent(id: number, raw: unknown): Promise<Submit
   return { ok: true, reference: existing.reference };
 }
 
-export async function repRemoveStudent(id: number) {
+/** Removes an unpaid student. Anyone already paid for has to go through G.A.T.E. (refund). */
+export async function repRemoveStudent(id: number): Promise<{ ok: boolean }> {
   const rep = await requireRep();
-  await db
+  const student = await db.query.applications.findFirst({
+    where: and(eq(applications.id, id), eq(applications.representativeId, rep.id)),
+    with: { parents: { where: isNull(accompanyingParents.cancelledAt) } },
+  });
+  if (!student) return { ok: false };
+  // Close any open checkout first, so a removed student can't be paid for.
+  const released = await releasePayments({ students: [id], parents: student.parents.map((p) => p.id), teachers: [] });
+  if (!released) return { ok: false };
+
+  const paidParent = await db.query.accompanyingParents.findFirst({
+    where: and(eq(accompanyingParents.applicationId, id), isNotNull(accompanyingParents.paidAt)),
+  });
+  if (paidParent) return { ok: false };
+  const [removed] = await db
     .update(applications)
     .set({ status: "cancelled", updatedAt: new Date() })
-    .where(and(eq(applications.id, id), eq(applications.representativeId, rep.id)));
+    .where(and(eq(applications.id, id), eq(applications.representativeId, rep.id), ne(applications.status, "paid")))
+    .returning({ id: applications.id });
   revalidatePath("/rep", "layout");
+  return { ok: !!removed };
 }
 
 export async function repCreateLink(label: string) {
@@ -236,30 +244,4 @@ export async function repToggleLink(id: number, active: boolean) {
     .set({ active })
     .where(and(eq(repInviteLinks.id, id), eq(repInviteLinks.representativeId, rep.id)));
   revalidatePath("/rep", "layout");
-}
-
-/* ───────────────────────── Admin: representative whitelist ───────────────────────── */
-
-export async function adminAddRepresentative(formData: FormData) {
-  await requireRole(["super_admin", "admin"]);
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const name = String(formData.get("name") ?? "").trim();
-  if (!email.includes("@") || name.length < 2) return { ok: false as const, error: "Name and a valid email are required." };
-  await db
-    .insert(representatives)
-    .values({
-      email,
-      name,
-      organization: String(formData.get("organization") ?? "").trim() || null,
-      phone: String(formData.get("phone") ?? "").trim() || null,
-    })
-    .onConflictDoUpdate({ target: representatives.email, set: { name, active: true, updatedAt: new Date() } });
-  revalidatePath("/admin/representatives");
-  return { ok: true as const };
-}
-
-export async function adminSetRepresentativeActive(id: number, active: boolean) {
-  await requireRole(["super_admin", "admin"]);
-  await db.update(representatives).set({ active, updatedAt: new Date() }).where(eq(representatives.id, id));
-  revalidatePath("/admin/representatives");
 }

@@ -203,6 +203,11 @@ export function CountrySelect({
     () => (q ? COUNTRIES_AZ.filter((c) => c.name.toLowerCase().includes(q.toLowerCase())) : COUNTRIES_AZ),
     [q],
   );
+  const pick = (name: string) => {
+    onChange(name);
+    setOpen(false);
+    setQ("");
+  };
 
   return (
     <div ref={ref} className="relative">
@@ -235,6 +240,11 @@ export function CountrySelect({
                 autoFocus
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault(); // otherwise Enter submits the surrounding form
+                  if (q && list[0]) pick(list[0].name);
+                }}
                 placeholder={ru ? "Поиск (латиницей)" : "Search"}
                 className="h-11 w-full bg-transparent text-[14px] outline-none"
               />
@@ -244,11 +254,7 @@ export function CountrySelect({
                 <li key={c.iso2}>
                   <button
                     type="button"
-                    onClick={() => {
-                      onChange(c.name);
-                      setOpen(false);
-                      setQ("");
-                    }}
+                    onClick={() => pick(c.name)}
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[14px] text-ink hover:bg-ivory"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -279,17 +285,20 @@ export function DateOfBirthPicker({
   onChange,
   invalid,
   id,
+  adult,
 }: {
   value: string;
   onChange: (iso: string) => void;
   invalid?: boolean;
   id?: string;
+  /** Offer birth years of adults instead of school students. */
+  adult?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
   const selected = value ? new Date(`${value}T00:00:00`) : undefined;
   const now = new Date();
-  const fallbackMonth = new Date(now.getFullYear() - 12, 0, 1);
+  const fallbackMonth = new Date(now.getFullYear() - (adult ? 40 : 12), 0, 1);
   const labelId = useId();
   const ru = useLocale() === "ru";
 
@@ -320,8 +329,8 @@ export function DateOfBirthPicker({
             <DayPicker
               mode="single"
               captionLayout="dropdown"
-              startMonth={new Date(now.getFullYear() - 22, 0)}
-              endMonth={new Date(now.getFullYear() - 4, 11)}
+              startMonth={new Date(now.getFullYear() - (adult ? 90 : 22), 0)}
+              endMonth={new Date(now.getFullYear() - (adult ? 18 : 4), 11)}
               defaultMonth={selected ?? fallbackMonth}
               selected={selected}
               onSelect={(d) => {

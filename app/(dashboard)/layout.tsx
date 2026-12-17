@@ -39,6 +39,7 @@ export default async function DashboardLayout({
     ],
     admin: [
       { href: "/admin", label: "Overview" },
+      { href: "/admin/representatives", label: "Representatives" },
       { href: "/admin/participants", label: "Participants" },
       { href: "/admin/exams", label: "Online Exams" },
       { href: "/admin/results", label: "Results" },

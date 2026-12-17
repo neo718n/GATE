@@ -9,6 +9,7 @@ import { getCurrentEdition } from "@/lib/editions";
 import { localizeEdition } from "@/lib/editions-ru";
 import { detectCountryName } from "@/lib/applications/detect-country";
 import { getLocale } from "@/lib/i18n/server";
+import { hasAccess } from "@/lib/reps/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   const ru = (await getLocale()) === "ru";
@@ -43,7 +44,7 @@ export default async function InviteLinkPage({ params }: { params: Promise<{ tok
     with: { representative: true },
   });
   const edition = localizeEdition(getCurrentEdition(), locale);
-  const partner = link?.representative.active ? link.representative : null;
+  const partner = link && hasAccess(link.representative) ? link.representative : null;
 
   return (
     <div className="relative overflow-hidden">

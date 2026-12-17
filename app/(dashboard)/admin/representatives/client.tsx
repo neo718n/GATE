@@ -2,10 +2,10 @@
 
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { adminAddRepresentative, adminSetRepresentativeActive } from "@/lib/actions/applications";
+import { adminAddRepresentative, adminReviewRepresentative, adminSetRepresentativeActive } from "@/lib/actions/rep-admin";
 
 const field =
-  "h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-gate-gold";
+  "h-11 min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-gate-gold";
 
 export function AddRepresentativeForm() {
   const ref = useRef<HTMLFormElement>(null);
@@ -21,10 +21,10 @@ export function AddRepresentativeForm() {
           if (!res.ok) return setError(res.error);
           setError(null);
           ref.current?.reset();
-          toast.success("Representative added — they can now sign in with their email");
+          toast.success("Representative added. They set a password on the sign-in page, then sign in.");
         })
       }
-      className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-5 md:grid-cols-[1fr_1fr_1fr_1fr_auto]"
+      className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-5 md:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]"
     >
       <input name="name" placeholder="Full name" required className={field} />
       <input name="email" type="email" placeholder="Email" required className={field} />
@@ -33,11 +33,11 @@ export function AddRepresentativeForm() {
       <button
         type="submit"
         disabled={pending}
-        className="h-11 rounded-xl bg-gate-gold px-5 text-sm font-semibold text-gate-800 transition-opacity hover:opacity-90 disabled:opacity-60"
+        className="h-11 whitespace-nowrap rounded-xl bg-gate-gold px-5 text-sm font-semibold text-gate-800 transition-opacity hover:opacity-90 disabled:opacity-60"
       >
-        Add to whitelist
+        Add representative
       </button>
-      {error && <p className="text-sm text-destructive md:col-span-5">{error}</p>}
+      {error && <p className="text-sm text-destructive md:col-span-full">{error}</p>}
     </form>
   );
 }
@@ -55,5 +55,40 @@ export function RepresentativeToggle({ id, active }: { id: number; active: boole
     >
       {active ? "Active" : "Disabled"}
     </button>
+  );
+}
+
+export function ReviewButtons({ id, name, rejected }: { id: number; name: string; rejected?: boolean }) {
+  const [pending, start] = useTransition();
+  const review = (accept: boolean) => {
+    if (!accept && !window.confirm(`Reject the request from ${name}? They will be told by email.`)) return;
+    start(async () => {
+      const res = await adminReviewRepresentative(id, accept);
+      if (!res.ok) return void toast.error("This request was already reviewed.");
+      if (!res.emailed) return void toast.warning(`${accept ? "Accepted" : "Rejected"}, but the email to ${name} failed. Please tell them yourself.`);
+      toast.success(accept ? `${name} can now sign in` : "Request rejected");
+    });
+  };
+  return (
+    <div className="flex gap-2">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => review(true)}
+        className="h-9 rounded-xl bg-gate-gold px-4 text-xs font-semibold text-gate-800 hover:opacity-90 disabled:opacity-60"
+      >
+        Accept
+      </button>
+      {!rejected && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => review(false)}
+          className="h-9 rounded-xl border border-border px-4 text-xs font-semibold text-foreground/70 hover:text-foreground disabled:opacity-60"
+        >
+          Reject
+        </button>
+      )}
+    </div>
   );
 }

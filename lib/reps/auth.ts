@@ -2,35 +2,43 @@ import "server-only";
 import { createHash, randomBytes, randomInt } from "crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { db } from "@/lib/db";
 import { repOtps, repSessions, representatives, type Representative } from "@/lib/db/schema";
 import { DEFAULT_FROM, resend } from "@/lib/email";
 import { localizePath } from "@/lib/i18n/config";
 import { getLocale } from "@/lib/i18n/server";
+import type { RegistrationInput } from "./validation";
 
-// Representative sign-in is separate from better-auth: only emails an admin
-// has whitelisted in `representatives` can request a code, and a session
-// lasts 90 days.
+// Representative sign-in is separate from better-auth. Representatives register
+// themselves, an admin approves them, and they sign in with email + password.
+// Emailed codes prove who owns an address: when registering and when setting
+// or resetting a password. A session lasts 90 days.
 
 export const REP_COOKIE = "gate_rep_session";
 const SESSION_DAYS = 90;
 const OTP_MINUTES = 10;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_MAX_PER_WINDOW = 3;
+const MAX_FAILED_LOGINS = 10;
+const LOCK_MINUTES = 15;
 
 const sha256 = (v: string) => createHash("sha256").update(v).digest("hex");
 const normalize = (email: string) => email.trim().toLowerCase();
 
-export type RequestCodeResult = { ok: true } | { ok: false; reason: "not_listed" | "rate_limited" | "send_failed" };
+const findRep = (email: string) =>
+  db.query.representatives.findFirst({ where: eq(representatives.email, normalize(email)) });
 
-export async function requestRepCode(rawEmail: string): Promise<RequestCodeResult> {
+/** Approved by an admin and not switched off. */
+export const hasAccess = (rep: Pick<Representative, "active" | "status">) => rep.active && rep.status === "approved";
+
+/* ───────────────────────── Emailed codes ───────────────────────── */
+
+export type SendCodeResult = { ok: true } | { ok: false; reason: "registered" | "rate_limited" | "send_failed" };
+
+async function sendCode(rawEmail: string, name: string, purpose: "register" | "password"): Promise<SendCodeResult> {
   const email = normalize(rawEmail);
-  const rep = await db.query.representatives.findFirst({
-    where: and(eq(representatives.email, email), eq(representatives.active, true)),
-  });
-  if (!rep) return { ok: false, reason: "not_listed" };
-
   const windowStart = new Date(Date.now() - OTP_MINUTES * 60_000);
   const recent = await db
     .select({ id: repOtps.id })
@@ -48,15 +56,21 @@ export async function requestRepCode(rawEmail: string): Promise<RequestCodeResul
   const ru = (await getLocale()) === "ru";
   const t = ru
     ? {
-        subject: `${code} — код для входа в кабинет партнёра G.A.T.E.`,
-        hello: `Здравствуйте, ${escapeHtml(rep.name)}!`,
-        use: "Введите этот код, чтобы войти в кабинет партнёра.",
+        subject: `${code} — код подтверждения G.A.T.E.`,
+        hello: `Здравствуйте, ${escapeHtml(name)}!`,
+        use:
+          purpose === "register"
+            ? "Введите этот код, чтобы подтвердить почту и отправить заявку представителя."
+            : "Введите этот код, чтобы задать новый пароль для кабинета партнёра.",
         expires: `Код действует ${OTP_MINUTES} минут. Если вы его не запрашивали, просто проигнорируйте это письмо.`,
       }
     : {
-        subject: `${code} is your G.A.T.E. partner sign-in code`,
-        hello: `Hello ${escapeHtml(rep.name)},`,
-        use: "Use this code to sign in to your partner dashboard.",
+        subject: `${code} is your G.A.T.E. confirmation code`,
+        hello: `Hello ${escapeHtml(name)},`,
+        use:
+          purpose === "register"
+            ? "Use this code to confirm your email and send your representative request."
+            : "Use this code to set a new password for your partner dashboard.",
         expires: `The code expires in ${OTP_MINUTES} minutes. If you didn't request it, you can ignore this email.`,
       };
 
@@ -78,29 +92,132 @@ export async function requestRepCode(rawEmail: string): Promise<RequestCodeResul
   return { ok: true };
 }
 
-export type VerifyCodeResult = { ok: true } | { ok: false; reason: "invalid" | "expired" | "too_many_attempts" };
+export type CodeFailure = "invalid" | "expired" | "too_many_attempts";
 
-export async function verifyRepCode(rawEmail: string, code: string): Promise<VerifyCodeResult> {
+/** Checks the latest code sent to an address and uses it up. Null means it was right. */
+async function consumeCode(rawEmail: string, code: string): Promise<CodeFailure | null> {
   const email = normalize(rawEmail);
   const otp = await db.query.repOtps.findFirst({
     where: and(eq(repOtps.email, email), isNull(repOtps.usedAt)),
     orderBy: desc(repOtps.createdAt),
   });
-  if (!otp || otp.expiresAt < new Date()) return { ok: false, reason: "expired" };
-  if (otp.attempts >= OTP_MAX_ATTEMPTS) return { ok: false, reason: "too_many_attempts" };
+  if (!otp || otp.expiresAt < new Date()) return "expired";
 
-  if (otp.codeHash !== sha256(`${email}:${code.trim()}`)) {
-    await db.update(repOtps).set({ attempts: otp.attempts + 1 }).where(eq(repOtps.id, otp.id));
+  // Count the attempt first, in one statement, so parallel guesses can't
+  // get past the limit.
+  const [attempt] = await db
+    .update(repOtps)
+    .set({ attempts: sql`${repOtps.attempts} + 1` })
+    .where(and(eq(repOtps.id, otp.id), lt(repOtps.attempts, OTP_MAX_ATTEMPTS)))
+    .returning({ id: repOtps.id });
+  if (!attempt) return "too_many_attempts";
+  if (otp.codeHash !== sha256(`${email}:${code.trim()}`)) return "invalid";
+
+  const [used] = await db
+    .update(repOtps)
+    .set({ usedAt: new Date() })
+    .where(and(eq(repOtps.id, otp.id), isNull(repOtps.usedAt)))
+    .returning({ id: repOtps.id });
+  return used ? null : "expired";
+}
+
+/* ───────────────────────── Registration ───────────────────────── */
+
+export async function requestRegistrationCode(data: RegistrationInput): Promise<SendCodeResult> {
+  if (await findRep(data.email)) return { ok: false, reason: "registered" };
+  return sendCode(data.email, data.name, "register");
+}
+
+/**
+ * Creates the pending representative. Nothing is stored before the code is
+ * confirmed, so nobody can register an address they don't own.
+ */
+export async function completeRegistration(
+  data: RegistrationInput,
+  code: string,
+): Promise<{ ok: true; rep: Representative } | { ok: false; reason: CodeFailure | "registered" }> {
+  const failure = await consumeCode(data.email, code);
+  if (failure) return { ok: false, reason: failure };
+  const [rep] = await db
+    .insert(representatives)
+    .values({
+      email: data.email,
+      name: data.name,
+      phone: data.phone,
+      country: data.country,
+      organization: data.organization || null,
+      passwordHash: await hashPassword(data.password),
+      status: "pending",
+    })
+    .onConflictDoNothing({ target: representatives.email })
+    .returning();
+  return rep ? { ok: true, rep } : { ok: false, reason: "registered" };
+}
+
+/* ───────────────────────── Password ───────────────────────── */
+
+/** Always reports success for unknown emails, so it can't be used to find accounts. */
+export async function requestPasswordCode(email: string): Promise<SendCodeResult> {
+  const rep = await findRep(email);
+  if (!rep) return { ok: true };
+  return sendCode(rep.email, rep.name, "password");
+}
+
+/** Sets a new password and signs the representative out everywhere. */
+export async function setPasswordWithCode(
+  email: string,
+  code: string,
+  password: string,
+): Promise<{ ok: true } | { ok: false; reason: CodeFailure }> {
+  const rep = await findRep(email);
+  if (!rep) return { ok: false, reason: "expired" };
+  const failure = await consumeCode(email, code);
+  if (failure) return { ok: false, reason: failure };
+  await db
+    .update(representatives)
+    .set({ passwordHash: await hashPassword(password), failedLogins: 0, lockedUntil: null, updatedAt: new Date() })
+    .where(eq(representatives.id, rep.id));
+  await db.delete(repSessions).where(eq(repSessions.representativeId, rep.id));
+  return { ok: true };
+}
+
+/* ───────────────────────── Sign-in ───────────────────────── */
+
+export type SignInResult = { ok: true } | { ok: false; reason: "invalid" | "locked" | "pending" | "rejected" | "disabled" };
+
+export async function signInRep(email: string, password: string): Promise<SignInResult> {
+  const rep = await findRep(email);
+  if (!rep?.passwordHash) {
+    // Same work as a real check, so timing doesn't reveal which emails exist.
+    await hashPassword(password);
+    return { ok: false, reason: "invalid" };
+  }
+  if (rep.lockedUntil && rep.lockedUntil > new Date()) return { ok: false, reason: "locked" };
+
+  if (!(await verifyPassword({ hash: rep.passwordHash, password }))) {
+    const [row] = await db
+      .update(representatives)
+      .set({ failedLogins: sql`${representatives.failedLogins} + 1` })
+      .where(eq(representatives.id, rep.id))
+      .returning({ failed: representatives.failedLogins });
+    if (row && row.failed >= MAX_FAILED_LOGINS) {
+      await db
+        .update(representatives)
+        .set({ failedLogins: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60_000) })
+        .where(eq(representatives.id, rep.id));
+    }
     return { ok: false, reason: "invalid" };
   }
 
-  const rep = await db.query.representatives.findFirst({
-    where: and(eq(representatives.email, email), eq(representatives.active, true)),
-  });
-  if (!rep) return { ok: false, reason: "invalid" };
+  // The account's state is only revealed to someone who knows the password.
+  if (rep.status !== "approved") return { ok: false, reason: rep.status };
+  if (!rep.active) return { ok: false, reason: "disabled" };
 
-  await db.update(repOtps).set({ usedAt: new Date() }).where(eq(repOtps.id, otp.id));
+  await startSession(rep);
+  return { ok: true };
+}
 
+async function startSession(rep: Representative) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
   await db.insert(repSessions).values({
@@ -109,7 +226,10 @@ export async function verifyRepCode(rawEmail: string, code: string): Promise<Ver
     expiresAt,
     userAgent: (await headers()).get("user-agent")?.slice(0, 300) ?? null,
   });
-  await db.update(representatives).set({ lastLoginAt: new Date() }).where(eq(representatives.id, rep.id));
+  await db
+    .update(representatives)
+    .set({ lastLoginAt: new Date(), failedLogins: 0, lockedUntil: null })
+    .where(eq(representatives.id, rep.id));
 
   (await cookies()).set({
     name: REP_COOKIE,
@@ -120,7 +240,6 @@ export async function verifyRepCode(rawEmail: string, code: string): Promise<Ver
     path: "/",
     expires: expiresAt,
   });
-  return { ok: true };
 }
 
 export async function getRepSession(): Promise<Representative | null> {
@@ -130,7 +249,7 @@ export async function getRepSession(): Promise<Representative | null> {
     where: and(eq(repSessions.tokenHash, sha256(token)), gt(repSessions.expiresAt, new Date())),
     with: { representative: true },
   });
-  if (!session || !session.representative.active) return null;
+  if (!session || !hasAccess(session.representative)) return null;
   return session.representative;
 }
 

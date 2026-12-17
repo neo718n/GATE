@@ -5,6 +5,7 @@ import { subjectLabel } from "@/lib/editions-ru";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronRight, Download, Search } from "lucide-react";
+import { StatusPill } from "@/components/rep/status-pill";
 import { CONTACT_METHODS } from "@/lib/applications/schema";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,7 @@ export type StudentRow = {
   contactMethod: string;
   contactValue: string;
   viaLink: string | null;
+  paid: boolean;
   createdAt: string;
 };
 
@@ -162,7 +164,8 @@ export function StudentsTable({ rows, subjects }: { rows: StudentRow[]; subjects
                   <span className="truncate text-[13px] text-ink-2">
                     <span className="text-ink-3">{method}:</span> {r.contactValue}
                   </span>
-                  <span className="text-[12px] text-ink-3">
+                  <span className="flex flex-col gap-1 text-[12px] text-ink-3">
+                    <StatusPill state={r.paid ? "paid" : "unpaid"} />
                     {new Date(r.createdAt).toLocaleDateString(t.dateLocale, { day: "numeric", month: "short", year: "numeric" })}
                   </span>
                   <ChevronRight className="hidden h-4 w-4 text-ink-3 md:block" />
