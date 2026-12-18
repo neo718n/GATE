@@ -3,7 +3,7 @@
 Students open the GATE 2027 Informatics **Sample** problems (sets A and B, Categories 4–6), submit C++ or Python, and get IOI-style per-subtask scores. Nothing in this feature is live until the owner completes the checklist at the end of this file.
 
 - Branch: `feat/informatics-judge`
-- Migration: `drizzle/0021_informatics_judge.sql` (generated, **not applied**)
+- Migration: `drizzle/0025_informatics_judge.sql` (generated, **not applied**)
 - Rollout switch: `INFORMATICS_JUDGE_ENABLED` (unset = feature invisible)
 
 ## 1. Architecture
@@ -121,7 +121,7 @@ Vercel CPU speed varies by ±10–20 %. Each submission runs a fixed C++ benchma
 
 ## 6. Apply the migration (manual, owner only)
 
-Production tracks only 12 of the 20 older migrations, so **do not run `npm run db:migrate` or `db:push`**. `drizzle/0021_informatics_judge.sql` contains only new objects:
+Production tracks only 12 of the 20 older migrations, so **do not run `npm run db:migrate` or `db:push`**. `drizzle/0025_informatics_judge.sql` contains only new objects:
 
 - `CREATE TYPE informatics_submission_status AS ENUM ('queued','running','done','error')`
 - `CREATE TABLE informatics_problems` (unique `slug`, unique `(category, problem_set, slot)`, index on `published`)
@@ -151,7 +151,7 @@ Not verified (needs Vercel credentials, a database or a Linux box): a real sandb
 
 ## 9. Go-live checklist (owner approval required for each)
 
-1. Review and apply `drizzle/0021_informatics_judge.sql` manually to production (§6).
+1. Review and apply `drizzle/0025_informatics_judge.sql` manually to production (§6).
 2. Approve Vercel Sandbox usage and billing for the project; confirm the plan allows `maxDuration = 300` for the submit route and a 5 min sandbox timeout.
 3. Run `npm run judge:snapshot -- --create`; set `JUDGE_SANDBOX_SNAPSHOT` in the Vercel project env.
 4. Confirm the Sample packages are final: every `meta.json` still says `review_status: "ai_draft"`.
