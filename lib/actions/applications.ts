@@ -11,6 +11,8 @@ import { stripe } from "@/lib/stripe";
 import { applicationSchema, makeReference, type ApplicationInput } from "@/lib/applications/schema";
 import { sendApplicationConfirmation } from "@/lib/applications/email";
 import { hasAccess, requireRep, signOutRep } from "@/lib/reps/auth";
+import { addCardFee } from "@/lib/reps/card-fee";
+import { cardRate } from "@/lib/reps/card-rate";
 import { releasePayments } from "@/lib/reps/payments";
 import { localizePath } from "@/lib/i18n/config";
 import { getLocale } from "@/lib/i18n/server";
@@ -75,7 +77,9 @@ export async function submitIndividualApplication(raw: unknown): Promise<SubmitR
   }
   const shown = localizeEdition(edition, locale);
 
-  const amountCents = edition.price.amount * 100;
+  // The family covers Stripe's fee, so the program fee arrives in full.
+  const priceCents = edition.price.amount * 100;
+  const { feeCents, totalCents: amountCents } = addCardFee(priceCents, await cardRate());
   const reference = makeReference(edition);
   const [app] = await db
     .insert(applications)
@@ -90,7 +94,6 @@ export async function submitIndividualApplication(raw: unknown): Promise<SubmitR
     .returning();
 
   const base = await origin();
-  // GATE absorbs the card fee: the family is charged exactly the program fee.
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     locale: ru ? "ru" : "en",
@@ -101,7 +104,7 @@ export async function submitIndividualApplication(raw: unknown): Promise<SubmitR
         quantity: 1,
         price_data: {
           currency: "usd",
-          unit_amount: amountCents,
+          unit_amount: priceCents,
           product_data: {
             name: ru ? `${shown.name} — стоимость участия` : `${edition.name} — program fee`,
             description: ru
@@ -109,6 +112,10 @@ export async function submitIndividualApplication(raw: unknown): Promise<SubmitR
               : `${app.firstName} ${app.lastName} · ${app.subject} · Grade ${app.grade} · ${edition.city}, ${edition.dateLabel}`,
           },
         },
+      },
+      {
+        quantity: 1,
+        price_data: { currency: "usd", unit_amount: feeCents, product_data: { name: ru ? "Комиссия за оплату картой" : "Card processing fee" } },
       },
     ],
     // `locale` lets the webhook send the confirmation email in the visitor's language.

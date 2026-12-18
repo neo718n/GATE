@@ -1,5 +1,6 @@
 "use client";
 
+import { money } from "@/lib/reps/pricing";
 import { useMemo, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, CreditCard, Loader2, Lock, ShieldCheck, Sparkles } from "lucide-react";
@@ -77,6 +78,7 @@ const T = {
     registeringWith: (p: string) => `Registering with ${p}`,
     application: "Application",
     fee: "Program fee",
+    cardFee: (a: string) => `+ ${a} card processing fee`,
     privacy: "Your details are used only for this program.",
     continueToPayment: (price: string) => `Continue to payment · ${price}`,
     saveStudent: "Save student",
@@ -139,6 +141,7 @@ const T = {
     registeringWith: (p: string) => `Регистрация через ${p}`,
     application: "Заявка",
     fee: "Стоимость участия",
+    cardFee: (a: string) => `+ ${a} комиссия за оплату картой`,
     privacy: "Ваши данные используются только для этой программы.",
     continueToPayment: (price: string) => `Перейти к оплате · ${price}`,
     saveStudent: "Сохранить ученика",
@@ -208,6 +211,7 @@ export function ApplicationForm({
   onSaved,
   submitLabel,
   detectedCountry,
+  cardFeeCents = 0,
 }: {
   mode: FormMode;
   submit: (values: unknown) => Promise<SubmitResult>;
@@ -217,6 +221,8 @@ export function ApplicationForm({
   submitLabel?: string;
   /** Country guessed from the visitor's IP; pre-selected but editable. */
   detectedCountry?: string;
+  /** Stripe's fee, added to the program fee when paying by card. */
+  cardFeeCents?: number;
 }) {
   const locale = useLocale();
   const t: Dict = T[locale];
@@ -301,7 +307,7 @@ export function ApplicationForm({
   const finalLabel =
     submitLabel ??
     (mode === "individual" && edition.price
-      ? t.continueToPayment(shown.price?.label ?? edition.price.label)
+      ? t.continueToPayment(money(edition.price.amount * 100 + cardFeeCents))
       : mode === "rep"
         ? t.saveStudent
         : t.submitApplication);
@@ -323,7 +329,10 @@ export function ApplicationForm({
           {mode === "individual" && shown.price && (
             <div className="mt-5 flex items-end justify-between rounded-2xl bg-white/10 px-4 py-3">
               <span className="text-[12px] text-ivory/70">{t.fee}</span>
-              <span className="font-serif text-3xl font-medium text-gate-gold-2">{shown.price.label}</span>
+              <span className="flex flex-col items-end">
+                <span className="font-serif text-3xl font-medium text-gate-gold-2">{shown.price.label}</span>
+                {cardFeeCents > 0 && <span className="text-[11px] text-ivory/70">{t.cardFee(money(cardFeeCents))}</span>}
+              </span>
             </div>
           )}
           <ol className="mt-6 flex flex-col gap-1">

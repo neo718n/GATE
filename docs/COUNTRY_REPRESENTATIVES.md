@@ -29,7 +29,7 @@ Free places are worked out from the number of paid students, not stored. Student
 - A person can be in one open Stripe checkout only. Starting a new one closes the old one.
 - The webhook (`metadata.kind = "rep_payment"`) and the return page both record the payment; repeating it is harmless.
 - If someone is paid for twice, the second payment is kept and marked "Refund needed" in admin. Refunds are made by hand in Stripe.
-- The payer covers Stripe's card fee, shown as "Card processing fee" before paying, on Stripe and on the invoice. The rate is read from our latest Stripe charge on a card from outside Hong Kong (`lib/reps/card-fee.ts`), so it changes by itself when Stripe's pricing or our payout currency does. Bank transfers have no such fee. People who apply without a representative pay the published price, with no fee added.
+- The payer covers Stripe's card fee, shown as "Card processing fee" before paying, on Stripe and on the invoice. The rate is read from our latest Stripe charge on a card from outside Hong Kong (`lib/reps/card-fee.ts`), so it changes by itself when Stripe's pricing or our payout currency does. Bank transfers have no such fee. People who apply without a representative also pay the fee on top of the published price.
 
 ## Invoices and bank transfers
 

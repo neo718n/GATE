@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { applications } from "@/lib/db/schema";
 import { CONTACT_METHODS } from "@/lib/applications/schema";
+import { money } from "@/lib/reps/pricing";
 
 const STATUS_STYLE: Record<string, string> = {
   paid: "border-green-200 text-green-700",
@@ -105,7 +106,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                 <td className="px-4 py-3">
                   <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${STATUS_STYLE[r.status]}`}>
                     {r.status === "pending_payment" ? "Awaiting payment" : r.status === "submitted" ? "Registered" : r.status}
-                    {r.status === "paid" && r.amountCents ? ` · $${r.amountCents / 100}` : ""}
+                    {r.status === "paid" && r.amountCents ? ` · ${money(r.amountCents)}` : ""}
                   </span>
                   {r.source === "individual" && r.status === "paid" && (
                     <a href={`/admin/applications/${r.id}/invoice`} className="mt-2 block text-xs font-semibold underline underline-offset-4">

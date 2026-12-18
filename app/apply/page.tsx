@@ -6,6 +6,8 @@ import { getCurrentEdition } from "@/lib/editions";
 import { localizeEdition } from "@/lib/editions-ru";
 import { detectCountryName } from "@/lib/applications/detect-country";
 import { getLocale } from "@/lib/i18n/server";
+import { addCardFee } from "@/lib/reps/card-fee";
+import { cardRate } from "@/lib/reps/card-rate";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -39,6 +41,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   const locale = await getLocale();
   const t = T[locale];
   const edition = localizeEdition(getCurrentEdition(), locale);
+  const cardFee = edition.price ? addCardFee(edition.price.amount * 100, await cardRate()).feeCents : 0;
 
   return (
     <div className="relative overflow-hidden">
@@ -58,7 +61,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
             {t.cancelled}
           </div>
         )}
-        <ApplicationForm mode="individual" submit={submitIndividualApplication} detectedCountry={await detectCountryName()} />
+        <ApplicationForm mode="individual" submit={submitIndividualApplication} detectedCountry={await detectCountryName()} cardFeeCents={cardFee} />
       </div>
     </div>
   );

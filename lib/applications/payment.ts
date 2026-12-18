@@ -44,13 +44,20 @@ export async function settleApplication(id: number, session: Stripe.Checkout.Ses
 export async function applicationInvoice(app: Application): Promise<InvoicedPayment | undefined> {
   const edition = getEdition(app.editionSlug);
   if (app.source !== "individual" || app.status !== "paid" || !app.amountCents || !edition) return undefined;
+  // The amount charged includes the card fee; payments made before 18 December 2026 have none.
+  const net = Math.min(app.amountCents, (edition.price?.amount ?? Infinity) * 100);
   let { invoice, invoiceNumber } = app;
   if (!invoice || !invoiceNumber) {
     await db
       .update(applications)
       .set({
         invoiceNumber: await freeInvoiceNumber(),
-        invoice: { billTo: familyBillTo(app), programme: invoiceProgramme(edition), items: [studentItem(app, app.amountCents)], freeTeachers: [] },
+        invoice: {
+          billTo: familyBillTo(app),
+          programme: invoiceProgramme(edition),
+          items: [studentItem(app, net), ...(net < app.amountCents ? [{ description: "Card processing fee", amountCents: app.amountCents - net }] : [])],
+          freeTeachers: [],
+        },
       })
       .where(and(eq(applications.id, app.id), isNull(applications.invoiceNumber)));
     ({ invoice, invoiceNumber } = (await db.query.applications.findFirst({ where: eq(applications.id, app.id) }))!);
