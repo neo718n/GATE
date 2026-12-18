@@ -1,6 +1,6 @@
 # Informatics judge (phase 1)
 
-Students open the GATE 2027 Informatics **Sample** problems (sets A and B, Categories 4–6), submit C++ or Python, and get IOI-style per-subtask scores. Nothing in this feature is live until the owner completes the checklist at the end of this file.
+Students open the GATE 2027 Informatics **Sample** problems (sets A, B and C, Categories 4–6), submit C++ or Python, and get IOI-style per-subtask scores. Nothing in this feature is live until the owner completes the checklist at the end of this file.
 
 - Branch: `feat/informatics-judge`
 - Migration: `drizzle/0025_informatics_judge.sql` (generated, **not applied**)
@@ -141,11 +141,11 @@ Per submission (with a snapshot): one sandbox of 1 vCPU / 2 GB for roughly 20–
 
 Cost brakes that are in place: 1 active submission per user, `JUDGE_MAX_SUBMISSIONS_PER_HOUR`, each subtask stops at its first failure, a run budget, a short sandbox timeout, and the sandbox is always stopped. Not in place yet: a global cap on concurrent sandboxes (see open decisions).
 
-Storage: ~345 MB in R2 for the 24 Sample tarballs. The DB stores source code (≤ 64 KB) and per-test results for every submission.
+Storage: ~515 MB in R2 for the 36 Sample tarballs. The DB stores source code (≤ 64 KB) and per-test results for every submission.
 
 ## 8. Verified vs not verified
 
-Verified locally: unit tests (checkers in TS **and** the Python grader on the same fixture table, scoring, output parsing, statement renderer, tar header, access rules), `tsc`, ESLint on all new files, the importer dry run over all 24 packages, the generated tarball read back with Python `tarfile`.
+Verified locally: unit tests (checkers in TS **and** the Python grader on the same fixture table, scoring, output parsing, statement renderer, tar header, access rules), `tsc`, ESLint on all new files, the importer dry run over all 36 packages, the generated tarball read back with Python `tarfile`.
 
 Not verified (needs Vercel credentials, a database or a Linux box): a real sandbox run (setup, download, compile, rlimits, `wait4` timing, network lock, stop/delete), the snapshot script, the `--commit` path of the importer, the API routes and pages against a real database, and the build's page-data step (it needs `DATABASE_URL`).
 
@@ -169,3 +169,12 @@ Not verified (needs Vercel credentials, a database or a Linux box): a real sandb
 - **Statement links:** statements mention a "Contest environment" page with I/O templates that does not exist on the site yet.
 - **Russian UI and statements:** the pages are English only; `meta.title.ru` is empty in the packages.
 - **Data retention:** how long to keep submitted code and results (minors' data).
+
+## 11. Sandbox trial run (18–19 December 2026)
+
+- Snapshot `snap_566bf1503fba3e6048dc4801fd86`: g++ 15.2.0, Python 3.14.4.
+- All 36 test tarballs uploaded to R2 under `informatics/tests/` (no database rows yet).
+- Every C++ and Python solution of all 36 packages (416 runs) was judged in a real sandbox, tests fetched from R2 by presigned URL as in production. 415 runs matched the `expected` verdicts in `meta.json`. One differs only in label: `cat6-c-s4-far-stones/tle_py_per_direction.py` gets MLE instead of TLE on subtask 3 (0 points either way).
+- Benchmark `benchMs`: min 195, median 199, max 210 over 416 sandboxes, so `JUDGE_CALIBRATION_REF_MS=199`.
+- Slowest model solutions use at most 37 % of their time limit (`cat6-c-s1-lost-log` main.py 1.1 s of 3 s).
+- One sandbox per submission took 7–65 s end to end.

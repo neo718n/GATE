@@ -1,5 +1,5 @@
-// Import the GATE 2027 Informatics SAMPLE problems (sets A and B only) into
-// the online judge.
+// Import the GATE 2027 Informatics SAMPLE problems into
+// the online judge (sets A, B and C).
 //
 // Usage:
 //   npx tsx scripts/import-informatics-samples.ts                 # dry run (default)
@@ -17,6 +17,7 @@
 // Package layout (read-only, never modified):
 //   cat<N>/sample/s<k>-<slug>/        set A
 //   cat<N>/sample/setB/s<k>-<slug>/   set B
+//   cat<N>/sample/setC/s<k>-<slug>/   set C
 // Anything under prelim/ or final/, and every other set, is refused.
 import { createHash } from "crypto";
 import { existsSync } from "fs";
@@ -29,9 +30,11 @@ import { writeTarGz, type TarEntry } from "../lib/informatics/tar";
 import type { ProblemSubtask, TimeMultipliers } from "../lib/judge/types";
 
 const CATEGORIES = [4, 5, 6];
-const SETS: { set: "A" | "B"; rel: string }[] = [
+type SetName = "A" | "B" | "C";
+const SETS: { set: SetName; rel: string }[] = [
   { set: "A", rel: "sample" },
   { set: "B", rel: join("sample", "setB") },
+  { set: "C", rel: join("sample", "setC") },
 ];
 
 interface Meta {
@@ -88,7 +91,7 @@ function assertSampleOnly(dir: string) {
 }
 
 async function findPackages(root: string) {
-  const found: { dir: string; set: "A" | "B"; category: number; dirName: string }[] = [];
+  const found: { dir: string; set: SetName; category: number; dirName: string }[] = [];
   for (const category of CATEGORIES) {
     for (const s of SETS) {
       const base = join(root, `cat${category}`, s.rel);
@@ -107,7 +110,7 @@ async function sha256File(path: string): Promise<string> {
   return createHash("sha256").update(await readFile(path)).digest("hex");
 }
 
-async function buildProblem(pkg: { dir: string; set: "A" | "B"; category: number; dirName: string }, outDir: string) {
+async function buildProblem(pkg: { dir: string; set: SetName; category: number; dirName: string }, outDir: string) {
   assertSampleOnly(pkg.dir);
   const slug = `cat${pkg.category}-${pkg.set.toLowerCase()}-${pkg.dirName}`;
   const warnings: string[] = [];
