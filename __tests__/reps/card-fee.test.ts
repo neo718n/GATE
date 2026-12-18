@@ -3,15 +3,16 @@ import type Stripe from "stripe";
 import { DEFAULT_CARD_RATE, addCardFee, rateFromCharges } from "@/lib/reps/card-fee";
 import { money } from "@/lib/reps/pricing";
 
-const tx = (o: { country?: string; usd?: number; currency?: string; amount: number; fee: number }) =>
+const tx = (o: { country?: string; usd?: number; currency?: string; amount: number; fee: number; conversion?: number }) =>
   ({
     currency: o.currency ?? "hkd",
     amount: o.amount,
     fee: o.fee,
+    fee_details: o.conversion ? [{ type: "stripe_fee", amount: o.conversion, description: "Stripe currency conversion fee" }] : [],
     source: { object: "charge", currency: "usd", amount: o.usd ?? 130_000, payment_method_details: { card: { country: o.country ?? "US" } } },
   }) as unknown as Stripe.BalanceTransaction;
-// A real charge of $1,300 from 2 November 2026.
-const real = tx({ amount: 1_019_979, fee: 60_414 });
+// A $1,300 test-mode charge from 2 November 2026: conversion listed as a fee line.
+const real = tx({ amount: 1_019_979, fee: 60_414, conversion: 20_400 });
 
 describe("card fee", () => {
   it("leaves our full price after Stripe's fee", () => {
@@ -33,6 +34,8 @@ describe("card fee", () => {
     expect(rateFromCharges([hk, small, real])?.percent).toBe(0.059);
     // Paid out in dollars: no conversion.
     expect(rateFromCharges([tx({ currency: "usd", amount: 95_675, fee: 3_761 }), real])?.percent).toBe(0.039);
+    // Conversion hidden in the exchange rate: `fee` holds only the 3.9% + HK$2.35.
+    expect(rateFromCharges([tx({ amount: 1_019_979, fee: 40_014 })])?.percent).toBe(0.059);
     expect(rateFromCharges([tx({ amount: 1_000_000, fee: 300_000 })])).toBeNull();
     expect(rateFromCharges([])).toBeNull();
   });

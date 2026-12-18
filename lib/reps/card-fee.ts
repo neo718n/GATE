@@ -12,6 +12,9 @@ export const DEFAULT_CARD_RATE: CardRate = { percent: 0.059, fixedCents: 30 };
 /** Stripe's fixed fee per charge, in the currency the charge settles in. */
 const FIXED_FEE: Record<string, number> = { hkd: 235, usd: 30 };
 
+/** Stripe's charge for converting the payment into our settlement currency. */
+const CONVERSION = 0.02;
+
 /** The smallest total that leaves `netCents` after Stripe's fee. */
 export function addCardFee(netCents: number, rate: CardRate): { feeCents: number; totalCents: number } {
   if (netCents <= 0) return { feeCents: 0, totalCents: 0 };
@@ -46,7 +49,11 @@ export function rateFromCharges(transactions: Stripe.BalanceTransaction[]): Card
     const country = charge?.payment_method_details?.card?.country;
     const fixed = FIXED_FEE[t.currency];
     if (!charge || charge.currency !== "usd" || charge.amount < 20_000 || !country || country === "HK" || fixed === undefined) continue;
-    const percent = Math.round(((t.fee - fixed) / t.amount) * 10_000) / 10_000;
+    // Stripe's 2% conversion is sometimes a fee line and sometimes hidden in the
+    // exchange rate, where `fee` doesn't show it. Add it back in that case.
+    const listed = t.fee_details.some((f) => /conversion/i.test(f.description ?? ""));
+    const hidden = !listed && charge.currency !== t.currency ? CONVERSION : 0;
+    const percent = Math.round(((t.fee - fixed) / t.amount + hidden) * 10_000) / 10_000;
     // Anything else would be a mistake on our side, not a Stripe price.
     if (percent >= 0.02 && percent <= 0.08) return { percent, fixedCents: 30 };
   }
