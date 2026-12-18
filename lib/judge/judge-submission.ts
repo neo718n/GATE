@@ -5,6 +5,7 @@
 import { and, eq, inArray, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { informaticsProblems, informaticsSubmissions } from "@/lib/db/schema";
+import { ownerWhere, type JudgeOwner } from "@/lib/informatics/owner";
 import { getPresignedDownloadUrl } from "@/lib/r2";
 import { judgeConfig } from "./config";
 import { judgeInSandbox } from "./sandbox";
@@ -85,16 +86,16 @@ export async function judgeSubmission(submissionId: number): Promise<void> {
 /**
  * Marks queued/running submissions that are older than the stale threshold
  * as failed (e.g. the function was killed mid-run), so they no longer block
- * the user's one-active-submission slot.
+ * the owner's one-active-submission slot.
  */
-export async function expireStaleSubmissions(userId: string): Promise<void> {
+export async function expireStaleSubmissions(owner: JudgeOwner): Promise<void> {
   const cutoff = new Date(Date.now() - judgeConfig().staleAfterMs);
   await db
     .update(informaticsSubmissions)
     .set({ status: "error", errorMessage: "Judging did not finish in time", finishedAt: new Date() })
     .where(
       and(
-        eq(informaticsSubmissions.userId, userId),
+        ownerWhere(owner),
         inArray(informaticsSubmissions.status, ["queued", "running"]),
         lt(informaticsSubmissions.createdAt, cutoff),
       ),

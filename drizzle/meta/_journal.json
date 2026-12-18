@@ -183,6 +183,13 @@
       "when": 1797617474885,
       "tag": "0025_informatics_judge",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797636224620,
+      "tag": "0026_informatics_students",
+      "breakpoints": true
     }
   ]
 }

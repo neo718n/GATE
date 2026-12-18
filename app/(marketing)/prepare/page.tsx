@@ -1,6 +1,7 @@
 import { PageHero } from "@/components/site/kit";
 import { PrepareBrowser } from "./prepare-browser";
 import { getCurrentEdition } from "@/lib/editions";
+import { judgeMode } from "@/lib/judge/config";
 import { localizeEdition } from "@/lib/editions-ru";
 import { getLocale, pageMetadata } from "@/lib/i18n/server";
 
@@ -36,7 +37,7 @@ export default async function PreparePage() {
       />
       <section className="bg-ivory px-6 py-16 md:py-24">
         <div className="mx-auto max-w-7xl">
-          <PrepareBrowser />
+          <PrepareBrowser informaticsOpen={judgeMode() === "on"} />
         </div>
       </section>
     </>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import type { JudgeProfile } from "@/lib/informatics/owner";
 import { LANGUAGE_LABELS, LANGUAGES, type Language } from "@/lib/judge/types";
 import { cn } from "@/lib/utils";
 
@@ -21,11 +22,16 @@ export function SubmitPanel({
   maxBytes,
   timeLimitMs,
   pythonMultiplier,
+  base,
+  profile,
 }: {
   problemId: number;
   maxBytes: number;
   timeLimitMs: number;
   pythonMultiplier: number;
+  /** Base path of the area's pages, e.g. "/informatics". */
+  base: string;
+  profile: JudgeProfile;
 }) {
   const router = useRouter();
   const [language, setLanguage] = useState<Language>("cpp");
@@ -81,7 +87,7 @@ export function SubmitPanel({
       const res = await fetch("/api/informatics/submissions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ problemId, language, code }),
+        body: JSON.stringify({ problemId, language, code, profile }),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: number; error?: string };
       if (!res.ok || !data.id) {
@@ -89,7 +95,7 @@ export function SubmitPanel({
         setSending(false);
         return;
       }
-      router.push(`/participant/informatics/submissions/${data.id}`);
+      router.push(`${base}/submissions/${data.id}`);
     } catch {
       setError("Network error. Please try again.");
       setSending(false);

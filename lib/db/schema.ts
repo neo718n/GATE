@@ -1795,13 +1795,52 @@ export const informaticsProblems = pgTable(
   }),
 );
 
+// Informatics students: a separate, passwordless profile for the public
+// practice judge (/informatics). Not linked to better-auth users: a student
+// signs in with name + email and a 6-digit emailed code. See lib/informatics/students.ts.
+export const informaticsStudents = pgTable("informatics_students", {
+  id: serial("id").primaryKey(),
+  // Stored lower-cased.
+  email: text("email").notNull().unique(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  lastLoginAt: timestamp("last_login_at"),
+});
+
+export const informaticsStudentOtps = pgTable(
+  "informatics_student_otps",
+  {
+    id: serial("id").primaryKey(),
+    email: text("email").notNull(),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    expiresAt: timestamp("expires_at").notNull(),
+    usedAt: timestamp("used_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({ emailIdx: index("informatics_student_otps_email_idx").on(t.email, t.createdAt) }),
+);
+
+export const informaticsStudentSessions = pgTable("informatics_student_sessions", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id")
+    .notNull()
+    .references(() => informaticsStudents.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const informaticsSubmissions = pgTable(
   "informatics_submissions",
   {
     id: serial("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    // Exactly one owner: a site user (admins testing in the dashboard) or an
+    // Informatics student (the public judge). Enforced by a check constraint.
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    studentId: integer("student_id").references(() => informaticsStudents.id, { onDelete: "cascade" }),
     problemId: integer("problem_id")
       .notNull()
       .references(() => informaticsProblems.id, { onDelete: "cascade" }),
@@ -1832,6 +1871,12 @@ export const informaticsSubmissions = pgTable(
     oneActivePerUser: uniqueIndex("informatics_submissions_one_active_per_user")
       .on(t.userId)
       .where(sql`status in ('queued', 'running')`),
+    studentCreatedIdx: index("informatics_submissions_student_created_idx").on(t.studentId, t.createdAt),
+    studentProblemIdx: index("informatics_submissions_student_problem_idx").on(t.studentId, t.problemId),
+    oneActivePerStudent: uniqueIndex("informatics_submissions_one_active_per_student")
+      .on(t.studentId)
+      .where(sql`status in ('queued', 'running')`),
+    oneOwner: check("informatics_submissions_one_owner", sql`num_nonnulls(${t.userId}, ${t.studentId}) = 1`),
   }),
 );
 
@@ -1848,8 +1893,20 @@ export const informaticsSubmissionRelations = relations(informaticsSubmissions, 
     fields: [informaticsSubmissions.userId],
     references: [user.id],
   }),
+  student: one(informaticsStudents, {
+    fields: [informaticsSubmissions.studentId],
+    references: [informaticsStudents.id],
+  }),
 }));
 
+export const informaticsStudentSessionRelations = relations(informaticsStudentSessions, ({ one }) => ({
+  student: one(informaticsStudents, {
+    fields: [informaticsStudentSessions.studentId],
+    references: [informaticsStudents.id],
+  }),
+}));
+
+export type InformaticsStudent = typeof informaticsStudents.$inferSelect;
 export type InformaticsProblem = typeof informaticsProblems.$inferSelect;
 export type NewInformaticsProblem = typeof informaticsProblems.$inferInsert;
 export type InformaticsSubmission = typeof informaticsSubmissions.$inferSelect;

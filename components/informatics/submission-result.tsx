@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { formatMemory, verdictTone } from "@/lib/informatics/labels";
+import type { JudgeProfile } from "@/lib/informatics/owner";
 import type { SubmissionView } from "@/lib/informatics/view";
 import { VERDICT_LABELS } from "@/lib/informatics/view";
 import { cn } from "@/lib/utils";
 
 const isPending = (s: SubmissionView) => s.status === "queued" || s.status === "running";
 
-export function SubmissionResult({ initial }: { initial: SubmissionView }) {
+export function SubmissionResult({ initial, profile }: { initial: SubmissionView; profile: JudgeProfile }) {
   const [view, setView] = useState(initial);
   const pending = isPending(view);
   const id = view.id;
@@ -22,7 +23,7 @@ export function SubmissionResult({ initial }: { initial: SubmissionView }) {
     let cancelled = false;
     const tick = async () => {
       try {
-        const res = await fetch(`/api/informatics/submissions/${id}`, { cache: "no-store" });
+        const res = await fetch(`/api/informatics/submissions/${id}?profile=${profile}`, { cache: "no-store" });
         if (res.ok) {
           const next = (await res.json()) as SubmissionView;
           if (cancelled) return;
@@ -40,7 +41,7 @@ export function SubmissionResult({ initial }: { initial: SubmissionView }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [id, pending]);
+  }, [id, pending, profile]);
 
   if (pending) {
     return (

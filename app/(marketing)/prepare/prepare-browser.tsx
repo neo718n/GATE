@@ -16,6 +16,7 @@ import {
   type PrepSubject,
 } from "@/lib/prepare";
 import { cn } from "@/lib/utils";
+import { InformaticsPanel, INFORMATICS_BANDS } from "./informatics-panel";
 import { SampleGroups } from "./sample-groups";
 
 const KINDS: PrepKind[] = ["sample", "past-paper"];
@@ -54,15 +55,15 @@ function Chip({
 }
 
 function sampleEmpty(subject: PrepSubject | null, band: GradeBand | null, ru: boolean): string {
-  if (subject === "Informatics")
-    return ru ? "Примеры по информатике скоро появятся." : "Informatics samples are coming soon.";
   const early = band === "1–2" || band === "3–4" || band === "5–6";
+  if (subject === "Informatics" && early)
+    return ru ? "Информатика — с 7 класса." : "Informatics starts in grade 7.";
   if ((subject === "Physics" || subject === "Chemistry") && early)
     return ru ? "Физика и химия — с 7 класса." : "Physics and Chemistry start in grade 7.";
   return ru ? "Для этого выбора примеров пока нет." : "No sample paper for this choice yet.";
 }
 
-export function PrepareBrowser() {
+export function PrepareBrowser({ informaticsOpen }: { informaticsOpen: boolean }) {
   const locale = useLocale();
   const ru = locale === "ru";
   const [subject, setSubject] = useState<PrepSubject | null>(null);
@@ -102,23 +103,34 @@ export function PrepareBrowser() {
 
       {KINDS.map((kind) => {
         const items = filtered.filter((r) => r.kind === kind);
+        // Informatics samples live on the online judge, not in PDFs.
+        const judge =
+          informaticsOpen &&
+          kind === "sample" &&
+          (!subject || subject === "Informatics") &&
+          (!band || INFORMATICS_BANDS.includes(band));
+        const count = items.length + (judge ? (band ? 1 : INFORMATICS_BANDS.length) : 0);
         return (
           <section key={kind} className="flex flex-col gap-6">
             <div className="flex items-baseline gap-4">
               <h2 className="font-serif text-3xl font-medium text-ink md:text-5xl">{PREP_KIND_LABEL[locale][kind]}</h2>
               <div className="h-px flex-1 bg-line" />
               <motion.span
-                key={items.length}
+                key={count}
                 initial={{ y: -8, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 className="font-serif text-2xl tabular-nums text-ink-3"
               >
-                {items.length}
+                {count}
               </motion.span>
             </div>
 
             <p className="-mt-2 text-[15px] text-ink-2">
-              {kind === "sample"
+              {kind === "sample" && subject === "Informatics"
+                ? ru
+                  ? "12 задач в каждой категории — решаются и проверяются онлайн."
+                  : "12 problems per category, solved and checked online."
+                : kind === "sample"
                 ? ru
                   ? "12 задач в каждом варианте и подробные решения. PDF на английском языке."
                   : "12 problems per paper, with full worked solutions. PDF, in English."
@@ -127,7 +139,9 @@ export function PrepareBrowser() {
                   : "The Summer 2026 papers, with full worked solutions. PDF, in English."}
             </p>
 
-            {items.length === 0 ? (
+            {items.length === 0 && judge ? (
+              <InformaticsPanel band={band} ru={ru} />
+            ) : items.length === 0 ? (
               <p className="rounded-[1.5rem] border border-dashed border-ink/15 px-6 py-10 text-center text-[15px] text-ink-3">
                 {kind === "sample"
                   ? sampleEmpty(subject, band, ru)
@@ -136,7 +150,10 @@ export function PrepareBrowser() {
                     : "Nothing here for this subject and grade yet."}
               </p>
             ) : kind === "sample" ? (
-              <SampleGroups items={items} locale={locale} />
+              <>
+                <SampleGroups items={items} locale={locale} />
+                {judge && <InformaticsPanel band={band} ru={ru} />}
+              </>
             ) : (
               <>
               {items.some((r) => r.sample) && <SampleGroups items={items.filter((r) => r.sample)} locale={locale} />}
