@@ -18,24 +18,25 @@ describe("card fee", () => {
   it("leaves our full price after Stripe's fee", () => {
     for (const net of [85_000, 90_000, 175_000, 810_000]) {
       const { feeCents, totalCents } = addCardFee(net, DEFAULT_CARD_RATE);
-      const kept = totalCents - (totalCents * 0.059 + 30);
+      const kept = totalCents - (totalCents * 0.039 + 30);
       expect(kept).toBeGreaterThanOrEqual(net - 0.001);
       expect(kept).toBeLessThan(net + 1);
       expect(totalCents - feeCents).toBe(net);
     }
-    expect(addCardFee(90_000, DEFAULT_CARD_RATE).totalCents).toBe(95_675);
+    expect(addCardFee(90_000, DEFAULT_CARD_RATE).totalCents).toBe(93_684);
+    expect(addCardFee(130_000, DEFAULT_CARD_RATE).totalCents).toBe(135_307);
     expect(addCardFee(0, DEFAULT_CARD_RATE).totalCents).toBe(0);
   });
 
   it("reads the rate from the newest suitable charge", () => {
-    expect(rateFromCharges([real])).toEqual({ percent: 0.059, fixedCents: 30 });
+    // The conversion line is left out: we carry it.
+    expect(rateFromCharges([real])).toEqual({ percent: 0.039, fixedCents: 30 });
     const hk = tx({ country: "HK", amount: 1_019_979, fee: 55_314 });
     const small = tx({ usd: 2_606, amount: 20_423, fee: 1_439 });
-    expect(rateFromCharges([hk, small, real])?.percent).toBe(0.059);
+    expect(rateFromCharges([hk, small, real])?.percent).toBe(0.039);
     // Paid out in dollars: no conversion.
     expect(rateFromCharges([tx({ currency: "usd", amount: 95_675, fee: 3_761 }), real])?.percent).toBe(0.039);
-    // Conversion hidden in the exchange rate: `fee` holds only the 3.9% + HK$2.35.
-    expect(rateFromCharges([tx({ amount: 1_019_979, fee: 40_014 })])?.percent).toBe(0.059);
+    expect(rateFromCharges([tx({ amount: 1_019_979, fee: 40_014 })])?.percent).toBe(0.039);
     expect(rateFromCharges([tx({ amount: 1_000_000, fee: 300_000 })])).toBeNull();
     expect(rateFromCharges([])).toBeNull();
   });
@@ -50,7 +51,7 @@ describe("cardFeeLabel", () => {
   it("spells out today's rate from the amounts", () => {
     for (const net of [90_000, 85_000, 130_000, 270_000]) {
       const { feeCents, totalCents } = addCardFee(net, DEFAULT_CARD_RATE);
-      expect(cardFeeLabel(feeCents, totalCents, "en")).toBe("Card fee: Stripe 3.9% + HK$2.35 + 2% currency conversion");
+      expect(cardFeeLabel(feeCents, totalCents, "en")).toBe("Card fee: Stripe 3.9% + HK$2.35");
     }
   });
   it("shows another rate as Stripe reports it", () => {

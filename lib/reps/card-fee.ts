@@ -2,18 +2,16 @@ import type Stripe from "stripe";
 
 // What Stripe keeps from a card payment. The payer covers it, so G.A.T.E.
 // receives its full price. The rate is read from the latest real charge, so it
-// follows Stripe's pricing and our settlement currency without a code change.
+// follows Stripe's pricing without a code change. Currency conversion is not
+// passed on (owner's decision, 18 December 2026).
 
 export type CardRate = { percent: number; fixedCents: number };
 
-/** Hong Kong account, foreign card, paid out in HKD: 3.9% + 2% conversion + HK$2.35 (December 2026). */
-export const DEFAULT_CARD_RATE: CardRate = { percent: 0.059, fixedCents: 30 };
+/** Hong Kong account, foreign card: 3.9% + HK$2.35 (December 2026). */
+export const DEFAULT_CARD_RATE: CardRate = { percent: 0.039, fixedCents: 30 };
 
 /** Stripe's fixed fee per charge, in the currency the charge settles in. */
 const FIXED_FEE: Record<string, number> = { hkd: 235, usd: 30 };
-
-/** Stripe's charge for converting the payment into our settlement currency. */
-const CONVERSION = 0.02;
 
 /** The smallest total that leaves `netCents` after Stripe's fee. */
 export function addCardFee(netCents: number, rate: CardRate): { feeCents: number; totalCents: number } {
@@ -25,16 +23,11 @@ export function addCardFee(netCents: number, rate: CardRate): { feeCents: number
 /**
  * The name of the fee line, with Stripe's rate spelled out. The rate is worked
  * back from the amounts, so the words always match the money, also on invoices
- * issued later. Stripe reports one combined percentage; at today's 5.9% we know
- * its parts.
+ * issued later.
  */
 export function cardFeeLabel(feeCents: number, totalCents: number, locale: "en" | "ru"): string {
-  const ru = locale === "ru";
   const percent = totalCents > 0 ? Math.round(((feeCents - DEFAULT_CARD_RATE.fixedCents) / totalCents) * 1000) / 10 : 0;
-  if (Math.round(percent * 10) === Math.round(DEFAULT_CARD_RATE.percent * 1000)) {
-    return ru ? "Комиссия за карту: Stripe 3.9% + HK$2.35 + 2% конвертация" : "Card fee: Stripe 3.9% + HK$2.35 + 2% currency conversion";
-  }
-  return `${ru ? "Комиссия за карту" : "Card fee"}: Stripe ${percent}% + HK$2.35`;
+  return `${locale === "ru" ? "Комиссия за карту" : "Card fee"}: Stripe ${percent}% + HK$2.35`;
 }
 
 /**
@@ -49,11 +42,9 @@ export function rateFromCharges(transactions: Stripe.BalanceTransaction[]): Card
     const country = charge?.payment_method_details?.card?.country;
     const fixed = FIXED_FEE[t.currency];
     if (!charge || charge.currency !== "usd" || charge.amount < 20_000 || !country || country === "HK" || fixed === undefined) continue;
-    // Stripe's 2% conversion is sometimes a fee line and sometimes hidden in the
-    // exchange rate, where `fee` doesn't show it. Add it back in that case.
-    const listed = t.fee_details.some((f) => /conversion/i.test(f.description ?? ""));
-    const hidden = !listed && charge.currency !== t.currency ? CONVERSION : 0;
-    const percent = Math.round(((t.fee - fixed) / t.amount + hidden) * 10_000) / 10_000;
+    // A conversion fee line, where Stripe lists one, is ours to carry.
+    const conversion = t.fee_details.filter((f) => /conversion/i.test(f.description ?? "")).reduce((n, f) => n + f.amount, 0);
+    const percent = Math.round(((t.fee - conversion - fixed) / t.amount) * 10_000) / 10_000;
     // Anything else would be a mistake on our side, not a Stripe price.
     if (percent >= 0.02 && percent <= 0.08) return { percent, fixedCents: 30 };
   }
