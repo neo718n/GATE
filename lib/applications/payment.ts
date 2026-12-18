@@ -1,4 +1,5 @@
 import "server-only";
+import { cardFeeLabel } from "@/lib/reps/card-fee";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import type Stripe from "stripe";
 import { db } from "@/lib/db";
@@ -55,7 +56,7 @@ export async function applicationInvoice(app: Application): Promise<InvoicedPaym
         invoice: {
           billTo: familyBillTo(app),
           programme: invoiceProgramme(edition),
-          items: [studentItem(app, net), ...(net < app.amountCents ? [{ description: "Card processing fee", amountCents: app.amountCents - net }] : [])],
+          items: [studentItem(app, net), ...(net < app.amountCents ? [{ description: cardFeeLabel(app.amountCents - net, app.amountCents, "en"), amountCents: app.amountCents - net }] : [])],
           freeTeachers: [],
         },
       })

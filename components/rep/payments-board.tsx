@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { StatusPill } from "@/components/rep/status-pill";
 import { repPay, repPayByTransfer } from "@/lib/actions/rep-payments";
 import { useLocale } from "@/lib/i18n/client";
-import { addCardFee, type CardRate } from "@/lib/reps/card-fee";
+import { addCardFee, cardFeeLabel, type CardRate } from "@/lib/reps/card-fee";
 import { REP_PRICE_CENTS, money, quote, type PersonKind } from "@/lib/reps/pricing";
 
 export type BoardRow = { kind: PersonKind; id: number; name: string; detail: string; paid: boolean; invoiced: boolean };
@@ -21,7 +21,7 @@ const T = {
     selected: (n: number) => `${n} selected`,
     freeNote: (n: number) => `${n === 1 ? "1 teacher is" : `${n} teachers are`} free with this group`,
     pay: (a: string) => `Pay ${a} by card`,
-    feeNote: (a: string) => `Card total includes a ${a} processing fee`,
+    feeNote: (a: string, label: string) => `Card total includes ${a}, ${label.replace(/^Card fee/, "card fee")}`,
     transfer: (a: string) => `Pay ${a} by bank transfer`,
     confirmTransfer: (a: string) => `Issue an invoice for ${a} to pay by bank transfer? These people can't be paid for another way until you pay or cancel it.`,
     issued: "Invoice issued and sent to your email",
@@ -47,7 +47,7 @@ const T = {
     selected: (n: number) => `Выбрано: ${n}`,
     freeNote: (n: number) => `Бесплатных мест для учителей в этой группе: ${n}`,
     pay: (a: string) => `Картой ${a}`,
-    feeNote: (a: string) => `При оплате картой добавляется комиссия ${a}`,
+    feeNote: (a: string, label: string) => `При оплате картой добавляется ${a}, ${label.replace(/^Комиссия/, "комиссия")}`,
     transfer: (a: string) => `Переводом ${a}`,
     confirmTransfer: (a: string) => `Выставить счёт на ${a} для банковского перевода? Пока вы его не оплатите или не отмените, за этих людей нельзя заплатить другим способом.`,
     issued: "Счёт выставлен и отправлен вам на почту",
@@ -159,7 +159,7 @@ export function PaymentsBoard({ rows, canTransfer, canPay, rate }: { rows: Board
               {free.size > 0 && ` · ${t.freeNote(free.size)}`}
             </span>
             <span className="font-serif text-3xl font-medium tabular-nums">{money(q.totalCents)}</span>
-            {card.feeCents > 0 && <span className="text-[12px] text-ivory/70">{t.feeNote(money(card.feeCents))}</span>}
+            {card.feeCents > 0 && <span className="text-[12px] text-ivory/70">{t.feeNote(money(card.feeCents), cardFeeLabel(card.feeCents, card.totalCents, locale))}</span>}
           </div>
           {canPay ? (
             <div className="flex flex-wrap gap-3">

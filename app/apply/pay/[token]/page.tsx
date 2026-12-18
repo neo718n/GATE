@@ -8,7 +8,7 @@ import { localizeEdition, subjectLabel } from "@/lib/editions-ru";
 import { getLocale } from "@/lib/i18n/server";
 import { hasAccess } from "@/lib/reps/auth";
 import { reconcilePending } from "@/lib/reps/payments";
-import { addCardFee } from "@/lib/reps/card-fee";
+import { addCardFee, cardFeeLabel } from "@/lib/reps/card-fee";
 import { cardRate } from "@/lib/reps/card-rate";
 import { REP_PRICE_CENTS, money } from "@/lib/reps/pricing";
 import { PayButton } from "./pay-button";
@@ -29,7 +29,6 @@ const T = {
     student: "Student",
     parent: "Accompanying parent",
     grade: (g: number) => `Grade ${g}`,
-    fee: "Card processing fee",
     total: "Total",
     paid: "Paid",
     secure: "Secure card payment by Stripe.",
@@ -47,7 +46,6 @@ const T = {
     student: "Ученик",
     parent: "Сопровождающий родитель",
     grade: (g: number) => `${g} класс`,
-    fee: "Комиссия за оплату картой",
     total: "Итого",
     paid: "Оплачено",
     secure: "Безопасная оплата картой через Stripe.",
@@ -176,7 +174,7 @@ export default async function FamilyPaymentPage({
           ))}
           {due > 0 && (
             <li className="flex items-center justify-between gap-4 py-4">
-              <span className="text-[15px] text-ink-2">{t.fee}</span>
+              <span className="text-[15px] text-ink-2">{cardFeeLabel(card.feeCents, card.totalCents, locale)}</span>
               <span className="text-[15px] font-semibold tabular-nums text-ink">{money(card.feeCents)}</span>
             </li>
           )}

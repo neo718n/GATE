@@ -41,3 +41,17 @@ describe("card fee", () => {
     expect([money(90_000), money(95_675), money(93_750)]).toEqual(["$900", "$956.75", "$937.50"]);
   });
 });
+
+import { cardFeeLabel } from "@/lib/reps/card-fee";
+describe("cardFeeLabel", () => {
+  it("spells out today's rate from the amounts", () => {
+    for (const net of [90_000, 85_000, 130_000, 270_000]) {
+      const { feeCents, totalCents } = addCardFee(net, DEFAULT_CARD_RATE);
+      expect(cardFeeLabel(feeCents, totalCents, "en")).toBe("Card fee: Stripe 3.9% + HK$2.35 + 2% currency conversion");
+    }
+  });
+  it("shows another rate as Stripe reports it", () => {
+    const { feeCents, totalCents } = addCardFee(90_000, { percent: 0.061, fixedCents: 30 });
+    expect(cardFeeLabel(feeCents, totalCents, "ru")).toBe("Комиссия за карту: Stripe 6.1% + HK$2.35");
+  });
+});

@@ -1,6 +1,7 @@
 "use client";
 
 import { money } from "@/lib/reps/pricing";
+import { cardFeeLabel } from "@/lib/reps/card-fee";
 import { useMemo, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, CreditCard, Loader2, Lock, ShieldCheck, Sparkles } from "lucide-react";
@@ -78,7 +79,7 @@ const T = {
     registeringWith: (p: string) => `Registering with ${p}`,
     application: "Application",
     fee: "Program fee",
-    cardFee: (a: string) => `+ ${a} card processing fee`,
+    cardFee: (a: string, label: string) => `+ ${a} ${label.replace(/^Card fee/, "card fee")}`,
     privacy: "Your details are used only for this program.",
     continueToPayment: (price: string) => `Continue to payment · ${price}`,
     saveStudent: "Save student",
@@ -141,7 +142,7 @@ const T = {
     registeringWith: (p: string) => `Регистрация через ${p}`,
     application: "Заявка",
     fee: "Стоимость участия",
-    cardFee: (a: string) => `+ ${a} комиссия за оплату картой`,
+    cardFee: (a: string, label: string) => `+ ${a} ${label.replace(/^Комиссия/, "комиссия")}`,
     privacy: "Ваши данные используются только для этой программы.",
     continueToPayment: (price: string) => `Перейти к оплате · ${price}`,
     saveStudent: "Сохранить ученика",
@@ -331,7 +332,7 @@ export function ApplicationForm({
               <span className="text-[12px] text-ivory/70">{t.fee}</span>
               <span className="flex flex-col items-end">
                 <span className="font-serif text-3xl font-medium text-gate-gold-2">{shown.price.label}</span>
-                {cardFeeCents > 0 && <span className="text-[11px] text-ivory/70">{t.cardFee(money(cardFeeCents))}</span>}
+                {cardFeeCents > 0 && <span className="text-[11px] text-ivory/70">{t.cardFee(money(cardFeeCents), cardFeeLabel(cardFeeCents, shown.price.amount * 100 + cardFeeCents, locale))}</span>}
               </span>
             </div>
           )}

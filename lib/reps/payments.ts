@@ -17,7 +17,7 @@ import { getEdition, isPast } from "@/lib/editions";
 import { localizeEdition } from "@/lib/editions-ru";
 import type { Locale } from "@/lib/i18n/config";
 import { stripe } from "@/lib/stripe";
-import { addCardFee } from "./card-fee";
+import { addCardFee, cardFeeLabel } from "./card-fee";
 import { cardRate } from "./card-rate";
 import { sendInvoice } from "./emails";
 import { bankTransfer, invoiceItems, invoiceNumber, invoiceProgramme, type BankDetails, type BillTo } from "./invoice";
@@ -175,7 +175,7 @@ async function openPayment(input: PaymentInput, bank?: BankDetails): Promise<{ o
         invoice: {
           billTo: input.billTo,
           programme: invoiceProgramme(edition),
-          items: [...invoiceItems(group, q), ...(feeCents ? [{ description: "Card processing fee", amountCents: feeCents }] : [])],
+          items: [...invoiceItems(group, q), ...(feeCents ? [{ description: cardFeeLabel(feeCents, q.totalCents + feeCents, "en"), amountCents: feeCents }] : [])],
           bank,
           freeTeachers: q.freeTeachers,
         },
@@ -214,8 +214,6 @@ export async function freeInvoiceNumber(): Promise<string> {
     if (!used.some(Boolean)) return number;
   }
 }
-
-const FEE_LABEL: Record<Locale, string> = { en: "Card processing fee", ru: "Комиссия за оплату картой" };
 
 const LINE_LABELS: Record<Locale, Record<PersonKind, string>> = {
   en: { student: "Student", parent: "Accompanying parent", teacher: "Teacher" },
@@ -258,7 +256,7 @@ export async function startRepCheckout(
         },
       })), {
         quantity: 1,
-        price_data: { currency: "usd", unit_amount: feeCents, product_data: { name: FEE_LABEL[input.locale] } },
+        price_data: { currency: "usd", unit_amount: feeCents, product_data: { name: cardFeeLabel(feeCents, q.totalCents + feeCents, input.locale) } },
       }],
       metadata: { kind: "rep_payment", paymentId: id, locale: input.locale },
       success_url: input.successUrl,

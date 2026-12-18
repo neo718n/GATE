@@ -20,6 +20,21 @@ export function addCardFee(netCents: number, rate: CardRate): { feeCents: number
 }
 
 /**
+ * The name of the fee line, with Stripe's rate spelled out. The rate is worked
+ * back from the amounts, so the words always match the money, also on invoices
+ * issued later. Stripe reports one combined percentage; at today's 5.9% we know
+ * its parts.
+ */
+export function cardFeeLabel(feeCents: number, totalCents: number, locale: "en" | "ru"): string {
+  const ru = locale === "ru";
+  const percent = totalCents > 0 ? Math.round(((feeCents - DEFAULT_CARD_RATE.fixedCents) / totalCents) * 1000) / 10 : 0;
+  if (Math.round(percent * 10) === Math.round(DEFAULT_CARD_RATE.percent * 1000)) {
+    return ru ? "Комиссия за карту: Stripe 3.9% + HK$2.35 + 2% конвертация" : "Card fee: Stripe 3.9% + HK$2.35 + 2% currency conversion";
+  }
+  return `${ru ? "Комиссия за карту" : "Card fee"}: Stripe ${percent}% + HK$2.35`;
+}
+
+/**
  * The rate of the newest US dollar charge on a card from outside Hong Kong.
  * Stripe charges the same for every other country; Hong Kong cards cost less,
  * so they would make the next price too low. Small charges are skipped because

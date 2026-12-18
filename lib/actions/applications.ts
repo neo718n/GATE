@@ -11,7 +11,7 @@ import { stripe } from "@/lib/stripe";
 import { applicationSchema, makeReference, type ApplicationInput } from "@/lib/applications/schema";
 import { sendApplicationConfirmation } from "@/lib/applications/email";
 import { hasAccess, requireRep, signOutRep } from "@/lib/reps/auth";
-import { addCardFee } from "@/lib/reps/card-fee";
+import { addCardFee, cardFeeLabel } from "@/lib/reps/card-fee";
 import { cardRate } from "@/lib/reps/card-rate";
 import { releasePayments } from "@/lib/reps/payments";
 import { localizePath } from "@/lib/i18n/config";
@@ -115,7 +115,7 @@ export async function submitIndividualApplication(raw: unknown): Promise<SubmitR
       },
       {
         quantity: 1,
-        price_data: { currency: "usd", unit_amount: feeCents, product_data: { name: ru ? "Комиссия за оплату картой" : "Card processing fee" } },
+        price_data: { currency: "usd", unit_amount: feeCents, product_data: { name: cardFeeLabel(feeCents, amountCents, locale) } },
       },
     ],
     // `locale` lets the webhook send the confirmation email in the visitor's language.
