@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProblemList } from "@/components/informatics/problem-list";
+import { TrackView } from "@/components/informatics/track-view";
 import { studentViewer } from "@/lib/informatics/guard";
 import { JudgeFrame, SignInGate } from "./gate";
 
@@ -13,6 +14,7 @@ export default async function StudentProblemsPage({ searchParams }: { searchPara
   if (!viewer) return <SignInGate />;
   return (
     <JudgeFrame>
+      <TrackView kind="list_view" />
       <ProblemList viewer={viewer} cat={(await searchParams).cat} />
     </JudgeFrame>
   );

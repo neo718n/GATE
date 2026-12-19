@@ -10,6 +10,7 @@ import {
   type InformaticsStudent,
 } from "@/lib/db/schema";
 import { DEFAULT_FROM, resend } from "@/lib/email";
+import { geoFromHeaders } from "./events";
 
 // Informatics students are a separate profile from site accounts (better-auth)
 // and representatives. A student types a name and an email, gets a 6-digit
@@ -117,12 +118,22 @@ export async function signInStudent(input: {
   if (failure) return { ok: false, reason: failure };
 
   const now = new Date();
+  const requestHeaders = await headers();
+  const geo = geoFromHeaders(requestHeaders);
   const [student] = await db
     .insert(informaticsStudents)
-    .values({ email, firstName: input.firstName, lastName: input.lastName, lastLoginAt: now })
+    .values({ email, firstName: input.firstName, lastName: input.lastName, lastLoginAt: now, ...geo })
     .onConflictDoUpdate({
       target: informaticsStudents.email,
-      set: { firstName: input.firstName, lastName: input.lastName, lastLoginAt: now },
+      // Geo is where the profile was created; filled later only if it was unknown then.
+      set: {
+        firstName: input.firstName,
+        lastName: input.lastName,
+        lastLoginAt: now,
+        countryCode: sql`coalesce(${informaticsStudents.countryCode}, excluded.country_code)`,
+        region: sql`coalesce(${informaticsStudents.region}, excluded.region)`,
+        city: sql`coalesce(${informaticsStudents.city}, excluded.city)`,
+      },
     })
     .returning();
 
@@ -132,7 +143,7 @@ export async function signInStudent(input: {
     studentId: student.id,
     tokenHash: sha256(token),
     expiresAt,
-    userAgent: (await headers()).get("user-agent")?.slice(0, 300) ?? null,
+    userAgent: requestHeaders.get("user-agent")?.slice(0, 300) ?? null,
   });
   (await cookies()).set({
     name: STUDENT_COOKIE,

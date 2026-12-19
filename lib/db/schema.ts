@@ -1806,6 +1806,10 @@ export const informaticsStudents = pgTable("informatics_students", {
   lastName: text("last_name").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   lastLoginAt: timestamp("last_login_at"),
+  // Where the profile was created (Vercel geo headers at the first sign-in).
+  countryCode: text("country_code"),
+  region: text("region"),
+  city: text("city"),
 });
 
 export const informaticsStudentOtps = pgTable(
@@ -1905,6 +1909,34 @@ export const informaticsStudentSessionRelations = relations(informaticsStudentSe
     references: [informaticsStudents.id],
   }),
 }));
+
+// Page views of the public judge, for the admin analytics page. Sent by a
+// client beacon (so link prefetches and most bots never count); repeat views of
+// the same page by the same visitor within 30 minutes are not stored again.
+export const informaticsEvents = pgTable(
+  "informatics_events",
+  {
+    id: serial("id").primaryKey(),
+    // "gate_view" (sign-in screen) | "list_view" | "problem_view" | "profile_view"
+    kind: text("kind").notNull(),
+    problemId: integer("problem_id").references(() => informaticsProblems.id, { onDelete: "set null" }),
+    studentId: integer("student_id").references(() => informaticsStudents.id, { onDelete: "set null" }),
+    visitorId: text("visitor_id"),
+    ipHash: text("ip_hash").notNull(),
+    countryCode: text("country_code"),
+    region: text("region"),
+    city: text("city"),
+    userAgentClass: text("user_agent_class").notNull(),
+    referrerHost: text("referrer_host"),
+    locale: text("locale"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    createdIdx: index("informatics_events_created_idx").on(t.createdAt),
+    kindIdx: index("informatics_events_kind_idx").on(t.kind, t.createdAt),
+    problemIdx: index("informatics_events_problem_idx").on(t.problemId),
+  }),
+);
 
 export type InformaticsStudent = typeof informaticsStudents.$inferSelect;
 export type InformaticsProblem = typeof informaticsProblems.$inferSelect;

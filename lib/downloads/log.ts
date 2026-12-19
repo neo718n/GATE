@@ -7,7 +7,7 @@ import { classifyUserAgent, countryFromHeaders, ipFromHeaders } from "@/lib/cert
 export const VISITOR_COOKIE = "gate_vid";
 
 /** Salted hash with a stable salt, so the same device counts once across days. */
-function hashIpStable(ip: string | null): string {
+export function hashIpStable(ip: string | null): string {
   const salt = process.env.IP_HASH_SALT ?? "";
   return createHash("sha256")
     .update(`${ip ?? "unknown"}|downloads|${salt}`)
@@ -15,7 +15,7 @@ function hashIpStable(ip: string | null): string {
     .slice(0, 16);
 }
 
-function decodeHeader(v: string | null): string | null {
+export function decodeHeader(v: string | null): string | null {
   if (!v) return null;
   try {
     return decodeURIComponent(v).slice(0, 100);
@@ -24,7 +24,7 @@ function decodeHeader(v: string | null): string | null {
   }
 }
 
-function referrerHost(headers: Headers): string | null {
+export function referrerHost(headers: Headers): string | null {
   const ref = headers.get("referer");
   if (!ref) return null;
   try {

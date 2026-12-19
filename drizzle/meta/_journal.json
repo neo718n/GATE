@@ -190,6 +190,13 @@
       "when": 1797636224620,
       "tag": "0026_informatics_students",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797669431721,
+      "tag": "0027_informatics_analytics",
+      "breakpoints": true
     }
   ]
 }

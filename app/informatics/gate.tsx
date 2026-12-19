@@ -1,9 +1,11 @@
 import { StudentSignIn } from "@/components/informatics/student-sign-in";
+import { TrackView } from "@/components/informatics/track-view";
 
 /** Shown instead of a page when no student is signed in; signing in reloads the same page. */
 export function SignInGate() {
   return (
     <div className="relative flex min-h-[calc(100vh-8rem)] items-center justify-center overflow-hidden px-5 py-16">
+      <TrackView kind="gate_view" />
       <div className="gold-aura pointer-events-none absolute inset-0" />
       <div className="tech-grid pointer-events-none absolute inset-0" />
       <div className="relative flex w-full justify-center">
