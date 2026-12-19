@@ -8,7 +8,7 @@ export default async function StudentProblemPage({ params }: { params: Promise<{
   const viewer = await studentViewer();
   if (!viewer) return <SignInGate />;
   return (
-    <JudgeFrame>
+    <JudgeFrame wide>
       <ProblemView viewer={viewer} slug={(await params).slug} />
     </JudgeFrame>
   );

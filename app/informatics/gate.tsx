@@ -13,7 +13,12 @@ export function SignInGate() {
   );
 }
 
-export function JudgeFrame({ children }: { children: React.ReactNode }) {
+export function JudgeFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   // The shared judge views set their own max width; centre them here.
-  return <div className="mx-auto w-full max-w-7xl px-5 py-10 md:py-14 [&>*]:mx-auto">{children}</div>;
+  // `wide` is the problem workspace: nearly full width, tight vertical padding.
+  return wide ? (
+    <div className="mx-auto w-full max-w-[1680px] px-4 py-5 md:px-6">{children}</div>
+  ) : (
+    <div className="mx-auto w-full max-w-7xl px-5 py-10 md:py-14 [&>*]:mx-auto">{children}</div>
+  );
 }

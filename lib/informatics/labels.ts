@@ -18,17 +18,61 @@ export function formatMemory(kb: number | null): string {
   return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
 }
 
-/** Tailwind text colour for a verdict (site palette: gold accent, green success, destructive). */
+/**
+ * Verdict colours (on-brand, never full red blocks): accepted green, partial
+ * gold, wrong answer brick, limits clay, runtime plum, compile error slate.
+ */
+export const VERDICT_HEX: Record<string, string> = {
+  OK: "#1F7A4D",
+  PARTIAL: "#A87A1F",
+  WA: "#B3362B",
+  TLE: "#A8541E",
+  MLE: "#A8541E",
+  OLE: "#8E3B5F",
+  RE: "#8E3B5F",
+  CE: "#5A6578",
+};
+
+/** Tailwind text colour for a verdict. */
 export function verdictTone(verdict: string | null): string {
   switch (verdict) {
     case "OK":
-      return "text-green-600";
+      return "text-[#1F7A4D]";
     case "PARTIAL":
-      return "text-gate-gold";
-    case "SKIPPED":
-    case null:
-      return "text-foreground/40";
+      return "text-[#A87A1F]";
+    case "WA":
+      return "text-[#B3362B]";
+    case "TLE":
+    case "MLE":
+      return "text-[#A8541E]";
+    case "RE":
+    case "OLE":
+      return "text-[#8E3B5F]";
+    case "CE":
+      return "text-[#5A6578]";
     default:
-      return "text-destructive";
+      return "text-foreground/40";
+  }
+}
+
+/** Background colour class for a verdict dot. */
+export function verdictDot(verdict: string | null): string {
+  switch (verdict) {
+    case "OK":
+      return "bg-[#1F7A4D]";
+    case "PARTIAL":
+      return "bg-[#A87A1F]";
+    case "WA":
+      return "bg-[#B3362B]";
+    case "TLE":
+    case "MLE":
+      return "bg-[#A8541E]";
+    case "RE":
+    case "OLE":
+      return "bg-[#8E3B5F]";
+    case "CE":
+      return "bg-[#5A6578]";
+    default:
+      return "bg-foreground/15";
   }
 }

@@ -91,7 +91,7 @@ export async function ProblemList({ viewer, cat }: { viewer: JudgeViewer; cat?: 
         <div className="flex items-center gap-5 pb-3">
           {possible > 0 && (
             <span className="text-xs font-light text-foreground/60">
-              <span className="font-serif text-lg text-foreground tabular-nums">{earned}</span> / {possible} points
+              <span className="font-serif text-lg text-foreground lining-nums tabular-nums">{earned}</span> / {possible} points
             </span>
           )}
           <Link
@@ -127,7 +127,7 @@ export async function ProblemList({ viewer, cat }: { viewer: JudgeViewer; cat?: 
                         href={`${base}/${p.slug}`}
                         className="group grid grid-cols-[3rem_1fr_auto] items-center gap-4 px-5 py-4 hover:bg-muted/40 transition-colors"
                       >
-                        <span className="font-serif text-2xl font-light text-foreground/30 tabular-nums">{p.slot}</span>
+                        <span className="font-serif text-2xl font-light text-foreground/30 lining-nums tabular-nums">{p.slot}</span>
                         <span className="flex flex-col gap-1 min-w-0">
                           <span className="flex items-center gap-2 text-sm text-foreground">
                             <span className="truncate">{p.title}</span>
