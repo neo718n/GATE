@@ -8,7 +8,7 @@ import { PersonForm, type PersonValues } from "@/components/rep/person-form";
 import { StatusPill } from "@/components/rep/status-pill";
 import { repPaymentLink, repRemoveParent, repSaveParent } from "@/lib/actions/rep-people";
 import { useLocale } from "@/lib/i18n/client";
-import { REP_PRICE_CENTS, money } from "@/lib/reps/pricing";
+import { money } from "@/lib/reps/pricing";
 
 const T = {
   en: {
@@ -62,7 +62,7 @@ export type ParentRow = { id: number; paid: boolean } & Pick<
 
 const card = "rounded-[1.75rem] border border-line bg-white p-6 md:p-8";
 
-export function ParentsPanel({ studentId, parents }: { studentId: number; parents: ParentRow[] }) {
+export function ParentsPanel({ studentId, parents, parentPrice }: { studentId: number; parents: ParentRow[]; parentPrice: number }) {
   const t = T[useLocale()];
   const router = useRouter();
   const [editing, setEditing] = useState<number | "new" | null>(null);
@@ -88,7 +88,7 @@ export function ParentsPanel({ studentId, parents }: { studentId: number; parent
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h2 className="font-serif text-2xl font-medium text-ink">{t.parents}</h2>
-          <p className="text-[13px] text-ink-3">{t.parentsLead(money(REP_PRICE_CENTS.parent))}</p>
+          <p className="text-[13px] text-ink-3">{t.parentsLead(money(parentPrice))}</p>
         </div>
         {editing !== "new" && (
           <button type="button" onClick={() => setEditing("new")} className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-semibold text-ivory hover:bg-gate-700">
@@ -117,7 +117,7 @@ export function ParentsPanel({ studentId, parents }: { studentId: number; parent
                   <p className="text-[14px] font-semibold text-ink">{p.firstName} {p.lastName}</p>
                   <p className="text-[12px] text-ink-3">{p.phone}</p>
                 </div>
-                <span className="text-[13px] font-semibold tabular-nums text-ink">{money(REP_PRICE_CENTS.parent)}</span>
+                <span className="text-[13px] font-semibold tabular-nums text-ink">{money(parentPrice)}</span>
                 <StatusPill state={p.paid ? "paid" : "unpaid"} />
                 <button type="button" aria-label={`${t.edit}: ${p.firstName}`} onClick={() => setEditing(p.id)} className="rounded-xl p-2.5 text-ink-3 hover:bg-ivory hover:text-ink">
                   <Pencil className="h-4 w-4" />

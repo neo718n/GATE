@@ -11,7 +11,7 @@ import { publishedResult } from "@/lib/results/queries";
 import { ParentsPanel, PaymentLinkCard } from "@/components/rep/student-extras";
 import { repUpdateStudent } from "@/lib/actions/applications";
 import { payUrl } from "@/lib/portal-urls";
-import { REP_PRICE_CENTS } from "@/lib/reps/pricing";
+import { repPrices } from "@/lib/reps/pricing";
 
 export default async function EditStudentPage({ params }: { params: Promise<{ id: string }> }) {
   const rep = await requireRep();
@@ -24,7 +24,8 @@ export default async function EditStudentPage({ params }: { params: Promise<{ id
   if (!s || s.status === "cancelled") notFound();
   const result = await publishedResult(s.id, s.editionSlug);
   const unpaidParents = s.parents.filter((p) => !p.paidAt).length;
-  const dueCents = (s.status === "paid" ? 0 : REP_PRICE_CENTS.student) + unpaidParents * REP_PRICE_CENTS.parent;
+  const prices = repPrices(rep);
+  const dueCents = (s.status === "paid" ? 0 : prices.student) + unpaidParents * prices.parent;
 
   return (
     <>
@@ -33,6 +34,7 @@ export default async function EditStudentPage({ params }: { params: Promise<{ id
       <div className="mb-8 grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <ParentsPanel
           studentId={s.id}
+          parentPrice={prices.parent}
           parents={s.parents.map((p) => ({
             id: p.id,
             paid: !!p.paidAt,

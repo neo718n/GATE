@@ -1414,6 +1414,10 @@ export const representatives = pgTable("representatives", {
   billingName: text("billing_name"),
   billingAddress: text("billing_address"),
   billingRegNo: text("billing_reg_no"),
+  // Agreed prices in US cents; null means the standard price in lib/reps/pricing.ts.
+  studentPriceCents: integer("student_price_cents"),
+  parentPriceCents: integer("parent_price_cents"),
+  teacherPriceCents: integer("teacher_price_cents"),
   status: representativeStatusEnum("status").notNull().default("approved"),
   // Null until the representative sets a password with an emailed code.
   passwordHash: text("password_hash"),

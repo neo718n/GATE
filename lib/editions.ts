@@ -100,7 +100,8 @@ export const EDITIONS: Edition[] = [
     host: "Shaoxing University",
     hostLogo: "/partners/shaoxing-university.png",
     price: { amount: 1300, currency: "USD", label: "$1,300", validFrom: "2026-11-02" },
-    paymentDueDate: "2026-12-25",
+    // Extended from 25 Dec on 24 Dec 2026 so SWIFT transfers (e.g. Malaysia) can arrive.
+    paymentDueDate: "2026-12-28",
     startDate: "2027-01-03",
     endDate: "2027-01-09",
     dateLabel: "3–9 January 2027",

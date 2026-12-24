@@ -6,8 +6,8 @@ import { db } from "@/lib/db";
 import { repPayments, representatives } from "@/lib/db/schema";
 import { getCurrentEdition } from "@/lib/editions";
 import { loadGroup, payables } from "@/lib/reps/payments";
-import { REP_PRICE_CENTS, freeTeacherIds, money, overpaidTeachers } from "@/lib/reps/pricing";
-import { ConfirmTransferForm } from "../client";
+import { REP_PRICE_CENTS, freeTeacherIds, money, overpaidTeachers, repPrices } from "@/lib/reps/pricing";
+import { ConfirmTransferForm, RepresentativePricesForm } from "../client";
 
 const th = "px-5 py-3";
 const td = "px-5 py-3 align-top";
@@ -59,10 +59,22 @@ export default async function RepresentativePage({ params }: { params: Promise<{
         </p>
       </div>
 
+      <section className="flex flex-col gap-3">
+        <h2 className="font-serif text-2xl font-light text-foreground">Prices for this representative</h2>
+        <RepresentativePricesForm
+          id={rep.id}
+          fields={[
+            { key: "student", label: "Student", standard: REP_PRICE_CENTS.student, agreed: rep.studentPriceCents },
+            { key: "parent", label: "Accompanying parent", standard: REP_PRICE_CENTS.parent, agreed: rep.parentPriceCents },
+            { key: "teacher", label: "Teacher", standard: REP_PRICE_CENTS.teacher, agreed: rep.teacherPriceCents },
+          ]}
+        />
+      </section>
+
       {overpaid > 0 && (
         <p className="rounded-2xl border border-destructive/40 px-5 py-4 text-sm text-foreground">
           {overpaid} teacher{overpaid > 1 ? "s were" : " was"} paid for before the group earned a free place. Refund due:{" "}
-          <strong>{money(overpaid * REP_PRICE_CENTS.teacher)}</strong>.
+          <strong>{money(overpaid * repPrices(rep).teacher)}</strong>.
         </p>
       )}
 

@@ -10,7 +10,7 @@ import { hasAccess } from "@/lib/reps/auth";
 import { reconcilePending } from "@/lib/reps/payments";
 import { addCardFee, cardFeeLabel } from "@/lib/reps/card-fee";
 import { cardRate } from "@/lib/reps/card-rate";
-import { REP_PRICE_CENTS, money } from "@/lib/reps/pricing";
+import { money, repPrices } from "@/lib/reps/pricing";
 import { PayButton } from "./pay-button";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -110,6 +110,7 @@ export default async function FamilyPaymentPage({
   const invoices = student ? await familyInvoices(student.id) : [];
 
   const base = student ? getEdition(student.editionSlug) : undefined;
+  const prices = repPrices(student?.representative ?? {});
   const lines = student
     ? [
         {
@@ -117,14 +118,14 @@ export default async function FamilyPaymentPage({
           name: `${student.firstName} ${student.lastName}`,
           detail: `${t.student} · ${subjectLabel(student.subject, locale)} · ${t.grade(student.grade)}`,
           paid: student.status === "paid",
-          price: REP_PRICE_CENTS.student,
+          price: prices.student,
         },
         ...student.parents.map((p) => ({
           key: `parent-${p.id}`,
           name: `${p.firstName} ${p.lastName}`,
           detail: t.parent,
           paid: !!p.paidAt,
-          price: REP_PRICE_CENTS.parent,
+          price: prices.parent,
         })),
       ]
     : [];

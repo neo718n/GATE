@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeTeacherIds, overpaidTeachers, quote } from "@/lib/reps/pricing";
+import { REP_PRICE_CENTS, freeTeacherIds, overpaidTeachers, quote, repPrices } from "@/lib/reps/pricing";
 
 const people = (n: number, paid = 0, from = 1) => Array.from({ length: n }, (_, i) => ({ id: from + i, paid: i < paid }));
 const ids = (p: { id: number }[]) => p.map((x) => x.id);
@@ -43,5 +43,25 @@ describe("free teachers", () => {
     expect(overpaidTeachers(people(2, 1), 10)).toBe(0);
     expect(overpaidTeachers(people(1, 1), 10)).toBe(1);
     expect(overpaidTeachers(people(1, 1), 9)).toBe(0);
+  });
+});
+
+describe("prices agreed with one representative", () => {
+  it("falls back to the standard price for every empty override", () => {
+    expect(repPrices({})).toEqual(REP_PRICE_CENTS);
+    expect(repPrices({ studentPriceCents: null, parentPriceCents: null, teacherPriceCents: 85_000 })).toEqual({
+      student: 90_000,
+      parent: 85_000,
+      teacher: 85_000,
+    });
+  });
+
+  it("charges the agreed teacher price and keeps the free place per 10 students", () => {
+    const people = (n: number, paid = false) => Array.from({ length: n }, (_, i) => ({ id: i + 1, paid }));
+    const group = { students: people(10, true), parents: [], teachers: people(3) };
+    const q = quote(group, { students: [], parents: [], teachers: [1, 2, 3] }, repPrices({ teacherPriceCents: 85_000 }));
+    expect(q.freeTeachers).toEqual([1]);
+    expect(q.items.map((i) => i.amountCents)).toEqual([85_000, 85_000]);
+    expect(q.totalCents).toBe(170_000);
   });
 });

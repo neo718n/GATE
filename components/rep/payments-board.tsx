@@ -7,7 +7,7 @@ import { StatusPill } from "@/components/rep/status-pill";
 import { repPay, repPayByTransfer } from "@/lib/actions/rep-payments";
 import { useLocale } from "@/lib/i18n/client";
 import { addCardFee, cardFeeLabel, type CardRate } from "@/lib/reps/card-fee";
-import { REP_PRICE_CENTS, money, quote, type PersonKind } from "@/lib/reps/pricing";
+import { money, quote, type PersonKind, type Prices } from "@/lib/reps/pricing";
 
 export type BoardRow = { kind: PersonKind; id: number; name: string; detail: string; paid: boolean; invoiced: boolean };
 
@@ -68,7 +68,7 @@ const T = {
 
 const keyOf = (r: Pick<BoardRow, "kind" | "id">) => `${r.kind}-${r.id}`;
 
-export function PaymentsBoard({ rows, canTransfer, canPay, rate }: { rows: BoardRow[]; canTransfer: boolean; canPay: boolean; rate: CardRate }) {
+export function PaymentsBoard({ rows, prices, canTransfer, canPay, rate }: { rows: BoardRow[]; prices: Prices; canTransfer: boolean; canPay: boolean; rate: CardRate }) {
   const locale = useLocale();
   const t = T[locale];
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -78,7 +78,7 @@ export function PaymentsBoard({ rows, canTransfer, canPay, rate }: { rows: Board
   const chosen = (kind: PersonKind) => rows.filter((r) => r.kind === kind && !r.paid && !r.invoiced && picked.has(keyOf(r))).map((r) => r.id);
   const selection = { students: chosen("student"), parents: chosen("parent"), teachers: chosen("teacher") };
   const group = { students: payable("student"), parents: payable("parent"), teachers: payable("teacher") };
-  const q = quote(group, selection);
+  const q = quote(group, selection, prices);
   const card = addCardFee(q.totalCents, rate);
   // Every teacher whose place would be free after this payment, ticked or not.
   const free = new Set(quote(group, { ...selection, teachers: group.teachers.map((x) => x.id) }).freeTeachers);
@@ -143,7 +143,7 @@ export function PaymentsBoard({ rows, canTransfer, canPay, rate }: { rows: Board
                   <span className="text-[14px] font-semibold text-ink">{r.name}</span>
                   <span className="text-[12px] text-ink-3">{t[r.kind]}{r.detail && ` · ${r.detail}`}</span>
                 </span>
-                {!locked && <span className="text-[13px] font-semibold tabular-nums text-ink">{money(isFree ? 0 : REP_PRICE_CENTS[r.kind])}</span>}
+                {!locked && <span className="text-[13px] font-semibold tabular-nums text-ink">{money(isFree ? 0 : prices[r.kind])}</span>}
                 <StatusPill state={r.paid ? "paid" : r.invoiced ? "invoiced" : isFree ? "free" : "unpaid"} />
               </label>
             </li>

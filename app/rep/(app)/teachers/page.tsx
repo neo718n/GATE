@@ -6,14 +6,14 @@ import { Link } from "@/lib/i18n/client";
 import { getLocale } from "@/lib/i18n/server";
 import { requireRep } from "@/lib/reps/auth";
 import { loadGroup, payables } from "@/lib/reps/payments";
-import { REP_PRICE_CENTS, STUDENTS_PER_FREE_TEACHER, freeTeacherIds, money } from "@/lib/reps/pricing";
+import { STUDENTS_PER_FREE_TEACHER, freeTeacherIds, money, repPrices } from "@/lib/reps/pricing";
 
 const T = {
   en: {
     eyebrow: "Your teachers",
     title: "Teachers",
     add: "Add teacher",
-    rule: `${money(REP_PRICE_CENTS.teacher)} per teacher. One teacher is free for every ${STUDENTS_PER_FREE_TEACHER} paid students.`,
+    rule: (price: number) => `${money(price)} per teacher. One teacher is free for every ${STUDENTS_PER_FREE_TEACHER} paid students.`,
     progress: (paid: number, left: number) => `${paid} students paid so far — ${left} more for the next free place.`,
     none: "No teachers yet",
     noneLead: "Add the teachers who travel with your group.",
@@ -22,7 +22,7 @@ const T = {
     eyebrow: "Ваши учителя",
     title: "Учителя",
     add: "Добавить учителя",
-    rule: `${money(REP_PRICE_CENTS.teacher)} за учителя. На каждые ${STUDENTS_PER_FREE_TEACHER} оплаченных учеников — один учитель бесплатно.`,
+    rule: (price: number) => `${money(price)} за учителя. На каждые ${STUDENTS_PER_FREE_TEACHER} оплаченных учеников — один учитель бесплатно.`,
     progress: (paid: number, left: number) => `Оплачено учеников: ${paid}. До следующего бесплатного места: ${left}.`,
     none: "Учителей пока нет",
     noneLead: "Добавьте учителей, которые едут с вашей группой.",
@@ -36,6 +36,7 @@ export default async function TeachersPage() {
   const { students, teachers } = payables(group);
   const paid = students.filter((s) => s.paid).length;
   const free = freeTeacherIds(teachers, paid);
+  const teacherPrice = repPrices(rep).teacher;
 
   return (
     <>
@@ -49,7 +50,7 @@ export default async function TeachersPage() {
         }
       />
       <p className="mb-4 text-[14px] text-ink-2">
-        {t.rule} <span className="text-ink-3">{t.progress(paid, STUDENTS_PER_FREE_TEACHER - (paid % STUDENTS_PER_FREE_TEACHER))}</span>
+        {t.rule(teacherPrice)} <span className="text-ink-3">{t.progress(paid, STUDENTS_PER_FREE_TEACHER - (paid % STUDENTS_PER_FREE_TEACHER))}</span>
       </p>
       <div className="overflow-hidden rounded-[1.5rem] border border-line bg-white">
         {group.teachers.length === 0 ? (
@@ -68,7 +69,7 @@ export default async function TeachersPage() {
                       <span className="text-[14px] font-semibold text-ink">{x.firstName} {x.lastName}</span>
                       <span className="text-[12px] text-ink-3">{x.school} · {x.country}</span>
                     </span>
-                    <span className="text-[13px] font-semibold tabular-nums text-ink">{money(isFree ? 0 : (x.amountCents ?? REP_PRICE_CENTS.teacher))}</span>
+                    <span className="text-[13px] font-semibold tabular-nums text-ink">{money(isFree ? 0 : (x.amountCents ?? teacherPrice))}</span>
                     <StatusPill state={x.paidAt ? "paid" : isFree ? "free" : "unpaid"} />
                     <ChevronRight className="h-4 w-4 text-ink-3" />
                   </Link>

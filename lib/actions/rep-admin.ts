@@ -74,6 +74,32 @@ export async function adminSetRepresentativeActive(id: number, active: boolean) 
   revalidatePath("/admin/representatives");
 }
 
+/**
+ * Sets the prices agreed with one representative, in whole US dollars. An empty
+ * field means the standard price. Already-paid people and issued invoices keep
+ * the amount they were charged.
+ */
+export async function adminSetRepresentativePrices(id: number, formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await requireRole(["super_admin", "admin"]);
+  const read = (key: string): number | null | undefined => {
+    const raw = String(formData.get(key) ?? "").trim().replace(/^\$/, "");
+    if (!raw) return null;
+    if (!/^\d{1,5}$/.test(raw) || Number(raw) < 1 || Number(raw) > 10_000) return undefined;
+    return Number(raw) * 100;
+  };
+  const prices = { studentPriceCents: read("student"), parentPriceCents: read("parent"), teacherPriceCents: read("teacher") };
+  if (Object.values(prices).some((v) => v === undefined)) return { ok: false, error: "Enter whole dollars between 1 and 10,000, or leave a field empty." };
+  const [rep] = await db
+    .update(representatives)
+    .set({ ...(prices as Record<keyof typeof prices, number | null>), updatedAt: new Date() })
+    .where(eq(representatives.id, id))
+    .returning({ id: representatives.id });
+  if (!rep) return { ok: false, error: "Representative not found." };
+  await writeAuditLog(session.user.id, "representative.prices_set", "representative", id, prices);
+  revalidatePath("/admin/representatives", "layout");
+  return { ok: true };
+}
+
 /** Confirms that a bank transfer arrived in full. Marks the people on the invoice as paid and emails the paid invoice. */
 export async function adminConfirmTransfer(paymentId: string, formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
   const session = await requireRole(["super_admin", "admin"]);

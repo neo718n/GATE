@@ -9,6 +9,17 @@ export const REP_PRICE_CENTS = {
 } as const;
 
 export type PersonKind = keyof typeof REP_PRICE_CENTS;
+export type Prices = Record<PersonKind, number>;
+
+/** Columns on `representatives`; null means the standard price. */
+type PriceOverrides = { studentPriceCents?: number | null; parentPriceCents?: number | null; teacherPriceCents?: number | null };
+
+/** What this representative's people cost. An admin can agree a different price per representative. */
+export const repPrices = (rep: PriceOverrides): Prices => ({
+  student: rep.studentPriceCents ?? REP_PRICE_CENTS.student,
+  parent: rep.parentPriceCents ?? REP_PRICE_CENTS.parent,
+  teacher: rep.teacherPriceCents ?? REP_PRICE_CENTS.teacher,
+});
 
 /** One teacher comes free with every 10 paid students. */
 export const STUDENTS_PER_FREE_TEACHER = 10;
@@ -50,7 +61,11 @@ export type Quote = { items: QuoteItem[]; freeTeachers: number[]; totalCents: nu
  * group at all, are ignored. Students paid in this same checkout count towards
  * free teachers. `teachers` must be in the order they were added.
  */
-export function quote(group: { students: Payable[]; parents: Payable[]; teachers: Payable[] }, selection: Selection): Quote {
+export function quote(
+  group: { students: Payable[]; parents: Payable[]; teachers: Payable[] },
+  selection: Selection,
+  prices: Prices = REP_PRICE_CENTS,
+): Quote {
   const pick = (people: Payable[], ids: number[]) => {
     const wanted = new Set(ids);
     return people.filter((p) => !p.paid && wanted.has(p.id));
@@ -62,7 +77,7 @@ export function quote(group: { students: Payable[]; parents: Payable[]; teachers
   const paidStudents = group.students.filter((s) => s.paid).length + students.length;
   const free = freeTeacherIds(group.teachers, paidStudents);
 
-  const item = (kind: PersonKind) => (p: Payable): QuoteItem => ({ kind, id: p.id, amountCents: REP_PRICE_CENTS[kind] });
+  const item = (kind: PersonKind) => (p: Payable): QuoteItem => ({ kind, id: p.id, amountCents: prices[kind] });
   const items = [
     ...students.map(item("student")),
     ...parents.map(item("parent")),

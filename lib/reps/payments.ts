@@ -21,7 +21,7 @@ import { addCardFee, cardFeeLabel } from "./card-fee";
 import { cardRate } from "./card-rate";
 import { sendInvoice } from "./emails";
 import { bankTransfer, invoiceItems, invoiceNumber, invoiceProgramme, type BankDetails, type BillTo } from "./invoice";
-import { quote, type PersonKind, type Quote, type Selection } from "./pricing";
+import { quote, repPrices, type PersonKind, type Prices, type Quote, type Selection } from "./pricing";
 
 // Payments for people registered by a representative.
 //
@@ -57,6 +57,15 @@ export async function loadGroup(representativeId: number, editionSlug: string) {
 }
 
 export type Group = Awaited<ReturnType<typeof loadGroup>>;
+
+/** The prices agreed with this representative, or the standard ones. */
+export async function pricesFor(representativeId: number): Promise<Prices> {
+  const rep = await db.query.representatives.findFirst({
+    where: eq(representatives.id, representativeId),
+    columns: { studentPriceCents: true, parentPriceCents: true, teacherPriceCents: true },
+  });
+  return repPrices(rep ?? {});
+}
 
 /** The group reduced to what pricing needs. */
 export function payables(group: Group) {
@@ -154,8 +163,8 @@ async function openPayment(input: PaymentInput, bank?: BankDetails): Promise<{ o
   if (blocked) return { ok: false, reason: blocked };
 
   // Prices come from the database as it is now, never from the browser.
-  const group = await loadGroup(input.representativeId, input.editionSlug);
-  const q = quote(payables(group), selection);
+  const [group, prices] = await Promise.all([loadGroup(input.representativeId, input.editionSlug), pricesFor(input.representativeId)]);
+  const q = quote(payables(group), selection, prices);
   if (!q.items.length) return { ok: false, reason: "nothing_to_pay" };
 
   // The payer covers the card fee, so our price arrives in full. Transfers have none.
@@ -195,7 +204,7 @@ async function openPayment(input: PaymentInput, bank?: BankDetails): Promise<{ o
 
   // Someone else may have started paying between the first check and now.
   const late = await releasePayments(selection, id);
-  const after = quote(payables(await loadGroup(input.representativeId, input.editionSlug)), selection);
+  const after = quote(payables(await loadGroup(input.representativeId, input.editionSlug)), selection, await pricesFor(input.representativeId));
   if (late || after.totalCents !== q.totalCents || after.items.length !== q.items.length) {
     await expire(id);
     return { ok: false, reason: late ?? "failed" };

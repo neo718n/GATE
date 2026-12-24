@@ -13,12 +13,12 @@ import { requireRep } from "@/lib/reps/auth";
 import { cardRate } from "@/lib/reps/card-rate";
 import { bankTransfer } from "@/lib/reps/invoice";
 import { loadGroup, reconcilePending } from "@/lib/reps/payments";
-import { REP_PRICE_CENTS, STUDENTS_PER_FREE_TEACHER, money } from "@/lib/reps/pricing";
+import { STUDENTS_PER_FREE_TEACHER, money, repPrices, type Prices } from "@/lib/reps/pricing";
 
 const T = {
   en: {
     title: "Payments",
-    prices: `Student ${money(REP_PRICE_CENTS.student)} · Accompanying parent ${money(REP_PRICE_CENTS.parent)} · Teacher ${money(REP_PRICE_CENTS.teacher)}. One teacher is free for every ${STUDENTS_PER_FREE_TEACHER} paid students.`,
+    prices: (p: Prices) => `Student ${money(p.student)} · Accompanying parent ${money(p.parent)} · Teacher ${money(p.teacher)}. One teacher is free for every ${STUDENTS_PER_FREE_TEACHER} paid students.`,
     grade: (g: number) => `Grade ${g}`,
     with: (n: string) => `with ${n}`,
     history: "Completed payments",
@@ -33,7 +33,7 @@ const T = {
   },
   ru: {
     title: "Оплата",
-    prices: `Ученик ${money(REP_PRICE_CENTS.student)} · Сопровождающий родитель ${money(REP_PRICE_CENTS.parent)} · Учитель ${money(REP_PRICE_CENTS.teacher)}. На каждые ${STUDENTS_PER_FREE_TEACHER} оплаченных учеников — один учитель бесплатно.`,
+    prices: (p: Prices) => `Ученик ${money(p.student)} · Сопровождающий родитель ${money(p.parent)} · Учитель ${money(p.teacher)}. На каждые ${STUDENTS_PER_FREE_TEACHER} оплаченных учеников — один учитель бесплатно.`,
     grade: (g: number) => `${g} класс`,
     with: (n: string) => `с учеником ${n}`,
     history: "Завершённые платежи",
@@ -53,6 +53,7 @@ export default async function RepPaymentsPage({ searchParams }: { searchParams: 
   const locale = await getLocale();
   const t = T[locale];
   const edition = getCurrentEdition();
+  const prices = repPrices(rep);
   if ((await searchParams).done) await reconcilePending(eq(repPayments.representativeId, rep.id));
 
   const [group, payments, rate] = await Promise.all([
@@ -112,7 +113,7 @@ export default async function RepPaymentsPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageTitle eyebrow={localizeEdition(edition, locale).name} title={t.title} />
-      <p className="mb-6 max-w-3xl text-[14px] text-ink-2">{t.prices}</p>
+      <p className="mb-6 max-w-3xl text-[14px] text-ink-2">{t.prices(prices)}</p>
       <div className="flex flex-col gap-6">
         <BillingForm
           initial={{ billingName: rep.billingName ?? "", billingAddress: rep.billingAddress ?? "", billingRegNo: rep.billingRegNo ?? "" }}
@@ -138,7 +139,7 @@ export default async function RepPaymentsPage({ searchParams }: { searchParams: 
             </ul>
           </section>
         )}
-        <PaymentsBoard rows={rows} canTransfer={!!bankTransfer(edition)} rate={rate} canPay={!!rep.billingName && !!rep.billingAddress} />
+        <PaymentsBoard rows={rows} prices={prices} canTransfer={!!bankTransfer(edition)} rate={rate} canPay={!!rep.billingName && !!rep.billingAddress} />
       </div>
       {history.length > 0 && (
         <section className="mt-10">

@@ -197,6 +197,13 @@
       "when": 1797669431721,
       "tag": "0027_informatics_analytics",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798104206224,
+      "tag": "0028_rep_prices",
+      "breakpoints": true
     }
   ]
 }

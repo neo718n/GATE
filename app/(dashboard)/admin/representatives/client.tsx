@@ -2,7 +2,13 @@
 
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { adminAddRepresentative, adminConfirmTransfer, adminReviewRepresentative, adminSetRepresentativeActive } from "@/lib/actions/rep-admin";
+import {
+  adminAddRepresentative,
+  adminConfirmTransfer,
+  adminReviewRepresentative,
+  adminSetRepresentativeActive,
+  adminSetRepresentativePrices,
+} from "@/lib/actions/rep-admin";
 
 const field =
   "h-11 min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-gate-gold";
@@ -90,6 +96,53 @@ export function ReviewButtons({ id, name, rejected }: { id: number; name: string
         </button>
       )}
     </div>
+  );
+}
+
+type PriceField = { key: "student" | "parent" | "teacher"; label: string; standard: number; agreed: number | null };
+
+/** Agreed prices for one representative. An empty field falls back to the standard price. */
+export function RepresentativePricesForm({ id, fields }: { id: number; fields: PriceField[] }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <form
+      action={(fd) =>
+        start(async () => {
+          const res = await adminSetRepresentativePrices(id, fd);
+          if (!res.ok) return setError(res.error);
+          setError(null);
+          toast.success("Prices saved. New payments and invoices use them; paid places keep their amount.");
+        })
+      }
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5"
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {fields.map((f) => (
+          <label key={f.key} className="flex flex-col gap-1.5 text-xs font-semibold text-foreground/70">
+            {f.label}
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-foreground/50">$</span>
+              <input
+                name={f.key}
+                inputMode="numeric"
+                pattern="\d*"
+                defaultValue={f.agreed != null ? String(f.agreed / 100) : ""}
+                placeholder={`${f.standard / 100} (standard)`}
+                className={`${field} w-full pl-7`}
+              />
+            </div>
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pending} className="h-11 rounded-xl bg-gate-gold px-5 text-sm font-semibold text-gate-800 hover:opacity-90 disabled:opacity-60">
+          Save prices
+        </button>
+        <p className="text-xs text-foreground/60">Leave a field empty for the standard price. The free teacher place (1 per 10 paid students) always applies.</p>
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </form>
   );
 }
 
