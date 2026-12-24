@@ -18,13 +18,13 @@ describe("card fee", () => {
   it("leaves our full price after Stripe's fee", () => {
     for (const net of [85_000, 90_000, 175_000, 810_000]) {
       const { feeCents, totalCents } = addCardFee(net, DEFAULT_CARD_RATE);
-      const kept = totalCents - (totalCents * 0.039 + 30);
+      const kept = totalCents - totalCents * 0.039;
       expect(kept).toBeGreaterThanOrEqual(net - 0.001);
       expect(kept).toBeLessThan(net + 1);
       expect(totalCents - feeCents).toBe(net);
     }
-    expect(addCardFee(90_000, DEFAULT_CARD_RATE).totalCents).toBe(93_684);
-    expect(addCardFee(130_000, DEFAULT_CARD_RATE).totalCents).toBe(135_307);
+    expect(addCardFee(90_000, DEFAULT_CARD_RATE).totalCents).toBe(93_653);
+    expect(addCardFee(130_000, DEFAULT_CARD_RATE).totalCents).toBe(135_276);
     expect(addCardFee(0, DEFAULT_CARD_RATE).totalCents).toBe(0);
   });
 
@@ -51,11 +51,11 @@ describe("cardFeeLabel", () => {
   it("spells out today's rate from the amounts", () => {
     for (const net of [90_000, 85_000, 130_000, 270_000]) {
       const { feeCents, totalCents } = addCardFee(net, DEFAULT_CARD_RATE);
-      expect(cardFeeLabel(feeCents, totalCents, "en")).toBe("Card fee: Stripe 3.9% + HK$2.35");
+      expect(cardFeeLabel(feeCents, totalCents, "en")).toBe("Stripe processing fee 3.9%");
     }
   });
   it("shows another rate as Stripe reports it", () => {
     const { feeCents, totalCents } = addCardFee(90_000, { percent: 0.061, fixedCents: 30 });
-    expect(cardFeeLabel(feeCents, totalCents, "ru")).toBe("Комиссия за карту: Stripe 6.1% + HK$2.35");
+    expect(cardFeeLabel(feeCents, totalCents, "ru")).toBe("Комиссия Stripe за обработку платежа 6.1%");
   });
 });

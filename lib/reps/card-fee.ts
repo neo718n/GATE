@@ -3,7 +3,8 @@ import type Stripe from "stripe";
 // What Stripe keeps from a card payment. The payer covers it, so G.A.T.E.
 // receives its full price. The rate is read from the latest real charge, so it
 // follows Stripe's pricing without a code change. Currency conversion is not
-// passed on (owner's decision, 18 December 2026).
+// passed on (owner's decision, 18 December 2026), and neither is Stripe's
+// fixed HK$2.35 per charge: the payer covers the percentage only (24 Dec 2026).
 
 export type CardRate = { percent: number; fixedCents: number };
 
@@ -13,10 +14,10 @@ export const DEFAULT_CARD_RATE: CardRate = { percent: 0.039, fixedCents: 30 };
 /** Stripe's fixed fee per charge, in the currency the charge settles in. */
 const FIXED_FEE: Record<string, number> = { hkd: 235, usd: 30 };
 
-/** The smallest total that leaves `netCents` after Stripe's fee. */
+/** The smallest total whose Stripe percentage, taken off, leaves `netCents`. G.A.T.E. carries the fixed part. */
 export function addCardFee(netCents: number, rate: CardRate): { feeCents: number; totalCents: number } {
   if (netCents <= 0) return { feeCents: 0, totalCents: 0 };
-  const totalCents = Math.ceil((netCents + rate.fixedCents) / (1 - rate.percent));
+  const totalCents = Math.ceil(netCents / (1 - rate.percent));
   return { feeCents: totalCents - netCents, totalCents };
 }
 
@@ -26,8 +27,8 @@ export function addCardFee(netCents: number, rate: CardRate): { feeCents: number
  * issued later.
  */
 export function cardFeeLabel(feeCents: number, totalCents: number, locale: "en" | "ru"): string {
-  const percent = totalCents > 0 ? Math.round(((feeCents - DEFAULT_CARD_RATE.fixedCents) / totalCents) * 1000) / 10 : 0;
-  return `${locale === "ru" ? "Комиссия за карту" : "Card fee"}: Stripe ${percent}% + HK$2.35`;
+  const percent = totalCents > 0 ? Math.round((feeCents / totalCents) * 1000) / 10 : 0;
+  return locale === "ru" ? `Комиссия Stripe за обработку платежа ${percent}%` : `Stripe processing fee ${percent}%`;
 }
 
 /**
